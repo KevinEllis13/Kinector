@@ -15,6 +15,7 @@ end $$;
 \ir ../migrations/20261211000000_foundation.sql
 \ir ../migrations/20261211010000_packs_attendance.sql
 \ir ../migrations/20261211020000_texts.sql
+\ir ../migrations/20261211030000_chats.sql
 
 grant usage on schema public, auth to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
@@ -274,6 +275,48 @@ exception when insufficient_privilege or check_violation then null; end $$;
 update public.sms_messages set status = 'canceled';
 do $$ begin assert (select status from public.sms_messages) = 'canceled', 'staff can cancel'; end $$;
 
+-- ---- Team chats: boys and girls groups stay separate ---------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus (HS Boys leader)
+select public.ensure_chats((select id from public.churches)) is null as chats_made;
+select public.ensure_chats((select id from public.churches)) is null as chats_made_again;
+do $$ begin
+  assert (select count(*) from public.chats where kind = 'group') = 1, 'leader sees only his group chat';
+  assert (select name from public.chats where kind = 'group') = 'HS Boys', 'it is HS Boys';
+  assert (select count(*) from public.chats where kind = 'coordinators') = 0, 'leaders do not see coordinators chat';
+  assert (select count(*) from public.chats where kind in ('all', 'announcements')) = 2, 'everyone chat and announcements';
+end $$;
+insert into public.chat_messages (chat_id, church_id, by_member_id, body)
+select c.id, c.church_id, public.my_member_id(c.church_id), 'Running late, can someone open the room?' from public.chats c where c.kind = 'group';
+do $$ begin
+  begin
+    insert into public.chat_messages (chat_id, church_id, by_member_id, body)
+    select c.id, c.church_id, public.my_member_id(c.church_id), 'hi all' from public.chats c where c.kind = 'announcements';
+    assert false, 'leader posted an announcement';
+  exception when insufficient_privilege then null; end;
+end $$;
+select public.open_direct_chat((select id from public.members where name = 'Sam')) is not null as dm_opened;
+insert into public.chat_messages (chat_id, church_id, by_member_id, body)
+select c.id, c.church_id, public.my_member_id(c.church_id), 'Can we talk about Caleb?' from public.chats c where c.kind = 'direct';
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); -- Hannah (HS Girls) sees none of it
+do $$ begin
+  assert (select count(*) from public.chats where kind = 'group') = 1 and (select name from public.chats where kind = 'group') = 'HS Girls', 'girls leader sees only HS Girls chat';
+  assert (select count(*) from public.chat_messages) = 0, 'girls leader cannot read boys chat or the DM';
+  assert (select count(*) from public.chats where kind = 'direct') = 0, 'DM is private';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- Sam sees his group chat and the DM
+do $$ begin
+  assert (select count(*) from public.chat_messages) = 2, 'Sam sees boys chat and his DM';
+  assert (select count(*) from public.chats where kind = 'coordinators') = 1, 'coordinators chat';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); -- Kev (staff) sees group chats but not others' DMs
+do $$ begin
+  assert (select count(*) from public.chats where kind = 'group') = 4, 'staff see every group chat';
+  assert (select count(*) from public.chat_messages) = 1, 'staff do not read other people''s DMs';
+end $$;
+insert into public.chat_messages (chat_id, church_id, by_member_id, body)
+select c.id, c.church_id, public.my_member_id(c.church_id), 'Retreat forms due Sunday' from public.chats c where c.kind = 'announcements';
+
 -- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Other Church', 'Youth', 'Pat') is not null as other_church_created;
@@ -287,6 +330,7 @@ do $$ begin
   assert (select count(*) from public.students) = 0, 'other church sees no students';
   assert (select count(*) from public.student_contacts) = 0, 'other church sees no numbers';
   assert (select count(*) from public.sms_messages) = 0, 'other church sees no texts';
+  assert (select count(*) from public.chat_messages) = 0, 'other church sees no chats';
 end $$;
 
 -- Someone with no invite claims nothing

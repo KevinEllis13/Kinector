@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMe } from "../auth/AuthProvider";
 import { api, type Member, type Role } from "../data";
 import { keys, useAction, useCheckins, useGroups, useLastConnected, useMembers } from "../data/hooks";
@@ -95,6 +95,19 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+function MessageButton({ p }: { p: Member }) {
+  const { member } = useMe();
+  const nav = useNavigate();
+  const open = useAction((id: string) => api.openDirectChat(id), [["chats"]]);
+  if (p.id === member.id) return null;
+  return (
+    <button className="btn line full" style={{ marginBottom: 8 }} disabled={open.isPending}
+      onClick={() => open.mutate(p.id, { onSuccess: (chatId) => nav(`/chats/${chatId}`) })}>
+      <Icon name="chat" size={18} style={{ verticalAlign: -3 }} /> Message {firstName(p.name)}
+    </button>
+  );
+}
+
 /** Staff decide which leaders may see their own students' family phone numbers. */
 function ContactAccess({ p }: { p: Member }) {
   const { member } = useMe();
@@ -144,6 +157,7 @@ export function LeaderProfile() {
         </dl>
       </div>
       {p.role === "leader" && <ContactAccess p={p} />}
+      <MessageButton p={p} />
       <button className="btn full" onClick={() => setLogging(true)}>
         <Icon name="mic" size={18} style={{ verticalAlign: -3 }} /> Log a check-in
       </button>

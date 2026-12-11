@@ -10,6 +10,7 @@ import { SignIn } from "./screens/SignIn";
 import { Wins } from "./screens/Wins";
 import { PackEditor, PackView, Week } from "./screens/Packs";
 import { Attendance } from "./screens/Attendance";
+import { ChatView, Chats } from "./screens/Chats";
 import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
 
 export function App() {
@@ -36,6 +37,8 @@ export function App() {
           <Route path="texts/to/:phone" element={<TextThreadView />} />
           <Route path="texts/families" element={<Families />} />
           <Route path="families" element={<Families />} />
+          <Route path="chats" element={<Chats />} />
+          <Route path="chats/:id" element={<ChatView />} />
           <Route path="more" element={<More />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

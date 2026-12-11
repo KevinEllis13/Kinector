@@ -68,3 +68,7 @@ export function usePhoneBook() {
   }
   return book;
 }
+
+export const chatKeys = { list: ["chats"] as const, messages: (id: string) => ["chatMessages", id] as const };
+export const useChats = () => useQuery({ queryKey: chatKeys.list, queryFn: api.listChats, refetchInterval: 20_000 });
+export const useChatMessages = (id: string) => useQuery({ queryKey: chatKeys.messages(id), queryFn: () => api.chatMessages(id), refetchInterval: 5_000 });

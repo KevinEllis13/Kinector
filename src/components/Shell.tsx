@@ -5,15 +5,17 @@ import { useProblems } from "../data/hooks";
 import { isOversight } from "../lib/format";
 import { Avatar } from "./bits";
 import { Icon, type IconName } from "./Icon";
+import { useUnreadChats } from "../screens/Chats";
 
 export function Shell() {
   const { member, church } = useMe();
   const { data: problems } = useProblems();
   const open = (problems ?? []).filter((p) => p.status !== "Resolved").length;
+  const unread = useUnreadChats();
 
   const tabs: [string, IconName, string, number?][] = isOversight(member.role)
-    ? [["/", "home", "Home"], ["/leaders", "people", "Leaders"], ["/problems", "alert", "Problems", open], ["/wins", "star", "Wins"], ["/more", "grid", "More"]]
-    : [["/", "home", "Home"], ["/week", "book", "This week"], ["/problems", "alert", "Problems"], ["/wins", "star", "Wins"], ["/more", "grid", "More"]];
+    ? [["/", "home", "Home"], ["/leaders", "people", "Leaders"], ["/chats", "chat", "Chats", unread], ["/problems", "alert", "Problems", open], ["/more", "grid", "More"]]
+    : [["/", "home", "Home"], ["/week", "book", "This week"], ["/chats", "chat", "Chats", unread], ["/problems", "alert", "Problems"], ["/more", "grid", "More"]];
 
   return (
     <>
@@ -34,7 +36,7 @@ export function Shell() {
       <nav className="nav" style={{ gridTemplateColumns: `repeat(${tabs.length},minmax(0,1fr))` }}>
         {tabs.map(([to, icon, label, n]) => (
           <NavLink key={to} to={to} end={to === "/"}>
-            <Icon name={icon} />{label}{n ? <span className="dot" aria-label={`${n} open`}>{n}</span> : null}
+            <Icon name={icon} />{label}{n ? <span className="dot" aria-label={`${n} new`}>{n}</span> : null}
           </NavLink>
         ))}
       </nav>

@@ -32,7 +32,8 @@ Open the link it prints, enter any phone number and any 6-digit code, then pick 
 | Attendance: rosters, check off by tap or voice, guests, missing-3-weeks alerts, weekly trends | Done |
 | Group texts to HS/MS students and parents: pick lists, type or speak, preview, send now or schedule, delivery counts, replies and text-back, STOP/START handled automatically, quiet hours | Done |
 | Family phone numbers: paste-in import, permission tracking; coordinators see their group's, leaders only if staff approve | Done |
-| Chats, tasks, calendar, goals, photos | Next updates (database tables for tasks, events and goals are already in place) |
+| Team chats: everyone, announcements (staff post), one per group (boys and girls apart), coordinators, direct messages; live updates; voice messages | Done |
+| Tasks, calendar, goals | Next updates (database tables for tasks, events and goals are already in place) |
 
 ## Going live: the accounts you need
 

@@ -10,7 +10,6 @@ import { useToast } from "../components/Toast";
 import { resetDemo } from "../data/demo";
 
 const COMING: [IconName, string, string][] = [
-  ["chat", "Chats", "All-ministry and group chats"],
   ["task", "Tasks", "Assign and check off"],
   ["cal", "Calendar", "Events and RSVPs"],
   ["goal", "Goals", "Progress this year"],

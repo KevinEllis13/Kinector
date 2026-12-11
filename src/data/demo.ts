@@ -1,7 +1,7 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, AttendanceNight, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
+  Api, AttendanceNight, Chat, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, Win,
 } from "./types";
 import { addDays, COLORS, localDate, nextWeekday } from "../lib/format";
@@ -23,10 +23,13 @@ interface DemoState {
   consent: Record<string, Consent>;
   texts: (SentText & { phones: string[] })[];
   inbound: { id: string; phone: string; body: string; at: string; read: boolean }[];
+  chats: { id: string; kind: ChatKind; name: string; groupId: string | null; pair: string[] | null }[];
+  chatMessages: (ChatMessage & { chatId: string })[];
+  chatReads: Record<string, string>; // `${chatId}:${memberId}` -> ISO
 }
 
-const KEY = "kinector-demo-v3";
-const VERSION = 3;
+const KEY = "kinector-demo-v4";
+const VERSION = 4;
 const CHURCH = { id: "demo-church", name: "Hope Valley Church", ministry: "Student Ministries" };
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
@@ -202,7 +205,36 @@ function seed(): DemoState {
     { id: id("in"), phone: ethan, body: "can i bring my cousin wednesday? hes visiting", at: ago(0, 3), read: false },
   ];
 
-  return { version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance, contacts, consent, texts, inbound };
+  // ---- Team chats
+  const chats: DemoState["chats"] = [
+    { id: "ch-all", kind: "all", name: "Everyone", groupId: null, pair: null },
+    { id: "ch-ann", kind: "announcements", name: "Announcements", groupId: null, pair: null },
+    { id: "ch-coord", kind: "coordinators", name: "Coordinators", groupId: null, pair: null },
+    ...groups.map((g) => ({ id: `ch-${g.id}`, kind: "group" as const, name: g.name, groupId: g.id, pair: null })),
+    { id: "ch-dm-kev-sam", kind: "direct", name: "", groupId: null, pair: ["kev", "sam"] },
+  ];
+  const cm = (chatId: string, by: string, body: string, days: number, hours = 0) => ({ id: id("cm"), chatId, byMemberId: by, body, createdAt: ago(days, hours) });
+  const chatMessages = [
+    cm("ch-ann", "kev", "Winter Retreat is Jan 15–17. Leaders, please let me know by Sunday if you can drive.", 2, 4),
+    cm("ch-all", "kev", "Great night, everyone! 77 students and 6 first-time guests. 🙌", 1, 6),
+    cm("ch-all", "jas", "Can someone grab extra chairs for the HS room next week?", 0, 5),
+    cm("ch-all", "der", "I've got it.", 0, 4),
+    cm("ch-hsb", "sam", "Guys, I'll sit in with Marcus's group next week. Holler if you want me in yours after that.", 1, 3),
+    cm("ch-hsb", "mar", "Thanks Sam!", 1, 2),
+    cm("ch-hsb", "tyl", "Running 10 minutes late tonight, can someone open the room?", 0, 1),
+    cm("ch-hsg", "rach", "Girls leaders: prayer night Thursday at 7 at my house.", 2),
+    cm("ch-hsg", "oli", "I'll bring snacks!", 2),
+    cm("ch-coord", "kev", "Coordinator meeting moved to Monday at 6.", 3),
+    cm("ch-coord", "rach", "Works for me.", 3),
+    cm("ch-dm-kev-sam", "sam", "Can we talk about onboarding two new guy leaders this week?", 0, 6),
+  ];
+  const chatReads: DemoState["chatReads"] = {};
+  for (const c of chats) for (const mem of members) chatReads[`${c.id}:${mem.id}`] = ago(1);
+
+  return {
+    version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance, contacts, consent, texts, inbound,
+    chats, chatMessages, chatReads,
+  };
 }
 
 /** Everyone on the chosen lists, once per phone number (same rule as the database). */
@@ -257,6 +289,12 @@ const staffOnly = () => {
 const canSeeNotes = (viewer: Member, target: Member) =>
   viewer.role === "admin" || viewer.role === "staff" ||
   (viewer.role === "coordinator" && target.role === "leader" && target.groupId !== null && target.groupId === viewer.groupId);
+
+const canSeeChat = (viewer: Member, c: DemoState["chats"][number]) =>
+  c.kind === "all" || c.kind === "announcements" ||
+  (c.kind === "coordinators" && viewer.role !== "leader") ||
+  (c.kind === "group" && (viewer.role === "admin" || viewer.role === "staff" || viewer.groupId === c.groupId)) ||
+  (c.kind === "direct" && !!c.pair?.includes(viewer.id));
 
 const DEMO_ROLE: Record<"staff" | "coordinator" | "leader", string> = { staff: "kev", coordinator: "sam", leader: "mar" };
 
@@ -579,6 +617,53 @@ export const demoApi: Api = {
     staffOnly();
     state.inbound.forEach((m) => { if (m.phone === phone) m.read = true; });
     save();
+  },
+
+  async listChats() {
+    const viewer = me();
+    const list = state.chats.filter((c) => canSeeChat(viewer, c)).map((c): Chat => {
+      const msgs = state.chatMessages.filter((m) => m.chatId === c.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const last = msgs[msgs.length - 1];
+      const readAt = state.chatReads[`${c.id}:${viewer.id}`] ?? "";
+      const other = c.pair ? c.pair.find((x) => x !== viewer.id) ?? null : null;
+      return {
+        id: c.id, kind: c.kind, name: other ? state.members.find((x) => x.id === other)?.name ?? "Someone" : c.name, otherMemberId: other,
+        lastBody: last?.body ?? "", lastAt: last?.createdAt ?? null, lastByMemberId: last?.byMemberId ?? null,
+        unread: msgs.filter((m) => m.byMemberId !== viewer.id && m.createdAt > readAt).length,
+        canPost: c.kind !== "announcements" || viewer.role === "admin" || viewer.role === "staff",
+      };
+    });
+    return wait(list);
+  },
+  async chatMessages(chatId) {
+    const c = state.chats.find((x) => x.id === chatId);
+    if (!c || !canSeeChat(me(), c)) return wait([]);
+    return wait(state.chatMessages.filter((m) => m.chatId === chatId).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map(({ chatId: _c, ...m }) => m));
+  },
+  async sendChat(chatId, body) {
+    const viewer = me();
+    const c = state.chats.find((x) => x.id === chatId);
+    if (!c || !canSeeChat(viewer, c)) throw new Error("Chat not found.");
+    if (c.kind === "announcements" && !["admin", "staff"].includes(viewer.role)) throw new Error("Only staff post announcements.");
+    state.chatMessages.push({ id: id("cm"), chatId, byMemberId: viewer.id, body, createdAt: new Date().toISOString() });
+    state.chatReads[`${chatId}:${viewer.id}`] = new Date().toISOString();
+    save();
+  },
+  async markChatRead(chatId) {
+    state.chatReads[`${chatId}:${me().id}`] = new Date().toISOString();
+    save();
+  },
+  async openDirectChat(memberId) {
+    const viewer = me();
+    if (memberId === viewer.id || !state.members.some((x) => x.id === memberId)) throw new Error("You can only message people on your team.");
+    let c = state.chats.find((x) => x.pair?.includes(viewer.id) && x.pair.includes(memberId));
+    if (!c) state.chats.push((c = { id: id("ch"), kind: "direct", name: "", groupId: null, pair: [viewer.id, memberId] }));
+    save();
+    return wait(c.id);
+  },
+  onChatActivity() {
+    return () => {}; // the demo refreshes on a timer instead
   },
 
   async summarize() {

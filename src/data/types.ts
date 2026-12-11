@@ -219,6 +219,28 @@ export interface SendResult {
   recipients: number;
 }
 
+// ---- Team chats
+export type ChatKind = "all" | "announcements" | "group" | "coordinators" | "direct";
+
+export interface Chat {
+  id: string;
+  kind: ChatKind;
+  name: string; // for direct chats, the other person's name
+  otherMemberId: string | null; // direct chats
+  lastBody: string;
+  lastAt: string | null;
+  lastByMemberId: string | null;
+  unread: number;
+  canPost: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  byMemberId: string | null;
+  body: string;
+  createdAt: string;
+}
+
 export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply";
 
 export interface AiContext {
@@ -295,6 +317,15 @@ export interface Api {
   listTextThreads(): Promise<TextThread[]>;
   getTextThread(phone: string): Promise<TextLine[]>;
   markThreadRead(phone: string): Promise<void>;
+
+  // Team chats
+  listChats(): Promise<Chat[]>;
+  chatMessages(chatId: string): Promise<ChatMessage[]>;
+  sendChat(chatId: string, body: string): Promise<void>;
+  markChatRead(chatId: string): Promise<void>;
+  openDirectChat(memberId: string): Promise<string>;
+  /** Calls back when a new chat message arrives. Returns a function that stops listening. */
+  onChatActivity(cb: () => void): () => void;
 
   // AI
   summarize(kind: VoiceKind, text: string, context?: AiContext): Promise<Record<string, unknown> | null>;

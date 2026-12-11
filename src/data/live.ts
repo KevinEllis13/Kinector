@@ -2,7 +2,7 @@
 // The database's own privacy rules decide what each person can see; this file just asks.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Api, AttendanceNight, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, SentText, SmsListInfo, Student,
+  Api, AttendanceNight, Chat, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, SentText, SmsListInfo, Student,
   TextLine, TextThread, Win,
 } from "./types";
 import { SMS_LISTS } from "../lib/texting";
@@ -395,6 +395,59 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async markThreadRead(phone) {
       check(await sb.from("sms_inbound").update({ read: true }).eq("church_id", ctx().church.id).eq("from_phone", phone).eq("read", false));
+    },
+
+    async listChats() {
+      const { church, member } = ctx();
+      check(await sb.rpc("ensure_chats", { c: church.id }));
+      const [chats, reads, members] = await Promise.all([
+        sb.from("chats").select("id, kind, name, pair, chat_messages(body, created_at, by_member_id)").eq("church_id", church.id)
+          .order("created_at", { referencedTable: "chat_messages", ascending: false }).limit(1, { referencedTable: "chat_messages" }),
+        sb.from("chat_reads").select("chat_id, read_at").eq("member_id", member.id),
+        sb.from("members").select("id, name").eq("church_id", church.id),
+      ]);
+      const readAt = new Map((check(reads) as Row[]).map((r) => [r.chat_id, r.read_at as string]));
+      const names = new Map((check(members) as Row[]).map((r) => [r.id, r.name as string]));
+      const rows = check(chats) as Row[];
+      // Unread counts: one small query per chat that has something newer than when you last looked.
+      return Promise.all(rows.map(async (r): Promise<Chat> => {
+        const last = r.chat_messages?.[0];
+        const other = r.kind === "direct" ? (r.pair as string).split(":").find((x) => x !== member.id) ?? null : null;
+        let unread = 0;
+        if (last && last.by_member_id !== member.id && (!readAt.get(r.id) || last.created_at > readAt.get(r.id)!)) {
+          let q = sb.from("chat_messages").select("id", { count: "exact", head: true }).eq("chat_id", r.id).neq("by_member_id", member.id);
+          if (readAt.get(r.id)) q = q.gt("created_at", readAt.get(r.id)!);
+          unread = (await q).count ?? 1;
+        }
+        return {
+          id: r.id, kind: r.kind, name: other ? names.get(other) ?? "Someone" : r.name, otherMemberId: other,
+          lastBody: last?.body ?? "", lastAt: last?.created_at ?? null, lastByMemberId: last?.by_member_id ?? null, unread,
+          canPost: r.kind !== "announcements" || isStaffRole(member.role),
+        };
+      }));
+    },
+    async chatMessages(chatId) {
+      const rows = check(
+        await sb.from("chat_messages").select("id, by_member_id, body, created_at").eq("chat_id", chatId).order("created_at", { ascending: false }).limit(200),
+      ) as Row[];
+      return rows.reverse().map((r) => ({ id: r.id, byMemberId: r.by_member_id, body: r.body, createdAt: r.created_at }));
+    },
+    async sendChat(chatId, body) {
+      const { church, member } = ctx();
+      check(await sb.from("chat_messages").insert({ chat_id: chatId, church_id: church.id, by_member_id: member.id, body }));
+    },
+    async markChatRead(chatId) {
+      const { church, member } = ctx();
+      check(await sb.from("chat_reads").upsert({ chat_id: chatId, member_id: member.id, church_id: church.id, read_at: new Date().toISOString() }));
+    },
+    async openDirectChat(memberId) {
+      return check(await sb.rpc("open_direct_chat", { other: memberId })) as string;
+    },
+    onChatActivity(cb) {
+      const channel = sb.channel("chat-activity")
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, () => cb())
+        .subscribe();
+      return () => { void sb.removeChannel(channel); };
     },
 
     async summarize(kind, text, context) {
