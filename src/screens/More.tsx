@@ -17,7 +17,7 @@ import { ORG_TYPES, WORDS } from "../lib/words";
 /** The pages under More, for this person (role and feature switches). The computer sidebar uses them too. */
 export function useMoreItems(): [string, IconName, string, string][] {
   const words = useWords();
-  const { member } = useMe();
+  const { member, isOwner } = useMe();
   const f = useFeatures();
   const items: ([string, IconName, string, string] | false)[] = [
     f.packs && ["/week", "book", "Weekly pack", isOversight(member.role) ? "Write and send" : "Guide, video, content"],
@@ -34,6 +34,8 @@ export function useMoreItems(): [string, IconName, string, string][] {
     member.role === "admin" && ["/plans", "star", "Plan", "Prices and your plan"],
     member.role === "admin" && ["/groups", "people", "Groups", "Name your team's groups"],
     ["/profile", "user", "My profile", "Name, photo, notifications"],
+    ["/help", "chat", "Help", "Ask the Kinector team"],
+    !!isOwner && ["/owner", "grid", "Owner console", "Approve teams, requests, help"],
   ];
   return items.filter((i): i is [string, IconName, string, string] => !!i);
 }

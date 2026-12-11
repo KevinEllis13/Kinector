@@ -2,6 +2,7 @@
 //   action "key"    – the public key phones subscribe with (made the first time it's asked for)
 //   action "notify" – someone just added a problem, reply, chat message, task or pack: tell the right people
 //   action "test"   – send "Notifications are on" to your own phones
+//   action "request" – the website's early-access form: save it and tell Kinector's owners (no sign-in)
 // No secrets to set up: the signing keys are made once and kept in the push_keys table.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { buildPushHTTPRequest } from "npm:@pushforge/builder@2.0.5";
@@ -15,7 +16,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const admin = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const KINDS = ["problem", "reply", "chat", "task", "pack"];
+const KINDS = ["problem", "reply", "chat", "task", "pack", "help", "help_reply"];
+const field = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -24,6 +26,7 @@ Deno.serve(async (req) => {
   const db = admin();
   try {
     if (input.action === "key") return json({ publicKey: (await keys(db)).public_key });
+    if (input.action === "request") return json(await saveRequest(db, input));
 
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /i, "");
     const { data: u } = await db.auth.getUser(token);
@@ -39,7 +42,8 @@ Deno.serve(async (req) => {
       const item = String(input.item ?? "");
       if (!KINDS.includes(kind) || !/^[0-9a-f-]{36}$/.test(item)) return json({ error: "Unknown item" }, 400);
       // The database decides who may hear about it, and only if the caller is the one who added it.
-      const { data: targets, error } = await db.rpc("push_targets", { kind, item, caller: u.user.id });
+      const fn = kind.startsWith("help") ? "help_push_targets" : "push_targets";
+      const { data: targets, error } = await db.rpc(fn, { kind, item, caller: u.user.id });
       if (error) throw error;
       let sent = 0;
       for (const t of targets ?? []) sent += await sendTo(db, [t.member_id], { title: t.title, body: t.body, url: t.url, tag: `${kind}:${item}` });
@@ -94,4 +98,25 @@ async function sendTo(db: SupabaseClient, memberIds: string[], payload: Record<s
     }
   }));
   return sent;
+}
+
+/** An early-access request from the website: save it, then tell the owners on their phones. */
+// deno-lint-ignore no-explicit-any
+async function saveRequest(db: SupabaseClient, input: any) {
+  if (field(input["company-website"], 10)) return { ok: true }; // the hidden spam trap was filled in
+  const row = {
+    name: field(input.name, 120), team: field(input.team, 160), team_type: field(input.type, 60), size: field(input.size, 40),
+    email: field(input.email, 200), phone: field(input.phone, 40), notes: field(input.notes, 2000),
+  };
+  if (!row.name || !row.team || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) throw new Error("Please fill in your name, team and email.");
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const { count } = await db.from("access_requests").select("id", { count: "exact", head: true }).gte("created_at", since);
+  const { error } = await db.from("access_requests").insert(row);
+  if (error) throw new Error(`Couldn't save the request: ${error.message}`);
+  if ((count ?? 0) < 20) { // a flood of requests stops buzzing phones (they're still saved)
+    const { data: owners } = await db.rpc("owner_member_ids");
+    const ids = (owners ?? []).map((o: unknown) => (typeof o === "string" ? o : (o as Record<string, string>).owner_member_ids));
+    await sendTo(db, ids, { title: "New early-access request", body: `${row.name} · ${row.team}${row.size ? ` (${row.size})` : ""}`, url: "#/owner/requests" });
+  }
+  return { ok: true };
 }

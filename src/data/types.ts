@@ -15,6 +15,56 @@ export interface Church {
   features?: Partial<Record<Feature, boolean>>; // false = turned off in Settings
   plan?: Plan; // missing = free
   founding?: boolean; // founding teams get half off
+  status?: TeamStatus; // missing = approved
+}
+
+export type TeamStatus = "pending" | "approved" | "declined";
+
+/** A team, as Kinector's owner sees it in the owner console. */
+export interface OwnerTeam {
+  id: string;
+  name: string;
+  type: OrgType;
+  status: TeamStatus;
+  plan: Plan;
+  founding: boolean;
+  createdAt: string;
+  adminName: string;
+  adminPhone: string;
+  people: number;
+}
+
+/** Someone who asked for early access on the website. */
+export interface AccessRequest {
+  id: string;
+  name: string;
+  team: string;
+  teamType: string;
+  size: string;
+  email: string;
+  phone: string;
+  notes: string;
+  status: "new" | "contacted" | "done";
+  createdAt: string;
+}
+
+export type HelpStatus = "open" | "answered" | "closed";
+export interface HelpRequest {
+  id: string;
+  memberId: string;
+  askerName: string;
+  teamName: string;
+  body: string;
+  status: HelpStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface HelpReply {
+  id: string;
+  fromOwner: boolean;
+  name: string;
+  body: string;
+  createdAt: string;
 }
 
 export type Plan = "free" | "starter" | "growth" | "unlimited";
@@ -46,6 +96,7 @@ export interface Member {
 export interface Me {
   member: Member;
   church: Church;
+  isOwner?: boolean; // runs Kinector itself: sees the owner console
 }
 
 export interface Checkin {
@@ -442,6 +493,19 @@ export interface Api {
   openDirectChat(memberId: string): Promise<string>;
   /** Calls back when a new chat message arrives. Returns a function that stops listening. */
   onChatActivity(cb: () => void): () => void;
+
+  // Help: anyone asks Kinector a question; the owner answers
+  listHelp(): Promise<HelpRequest[]>; // your own questions (the owner sees everyone's)
+  helpReplies(id: string): Promise<HelpReply[]>;
+  askHelp(body: string): Promise<void>;
+  replyHelp(id: string, body: string): Promise<void>;
+  setHelpStatus(id: string, status: HelpStatus): Promise<void>;
+
+  // Owner console (Kinector's owner only)
+  ownerTeams(): Promise<OwnerTeam[]>;
+  setTeam(id: string, patch: { status?: TeamStatus; plan?: Plan; founding?: boolean }): Promise<void>;
+  accessRequests(): Promise<AccessRequest[]>;
+  setRequestStatus(id: string, status: AccessRequest["status"]): Promise<void>;
 
   // AI
   summarize(kind: VoiceKind, text: string, context?: AiContext): Promise<Record<string, unknown> | null>;

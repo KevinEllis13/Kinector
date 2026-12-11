@@ -18,11 +18,15 @@ import { Settings } from "./screens/Settings";
 import { Plans } from "./screens/Plans";
 import { ChatView, Chats } from "./screens/Chats";
 import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
+import { Help, HelpThread } from "./screens/Help";
+import { Owner } from "./screens/Owner";
+import { Waiting } from "./screens/Waiting";
 
 export function App() {
   const { me, loading } = useAuth();
   if (loading) return <Loading />;
   if (!me) return <SignIn />;
+  if (me.church.status && me.church.status !== "approved" && !me.isOwner) return <Waiting />;
   return (
     <HashRouter>
       <Routes>
@@ -54,6 +58,11 @@ export function App() {
           <Route path="groups" element={<Groups />} />
           <Route path="more" element={<More />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="help" element={<Help />} />
+          <Route path="help/:id" element={<HelpThread />} />
+          <Route path="owner" element={<Owner />} />
+          <Route path="owner/help/:id" element={<HelpThread owner />} />
+          <Route path="owner/:tab" element={<Owner />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

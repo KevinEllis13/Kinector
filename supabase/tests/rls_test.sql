@@ -35,6 +35,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211130000_profile_photos.sql
 \ir ../migrations/20261211140000_text_allowance.sql
 \ir ../migrations/20261211150000_push.sql
+\ir ../migrations/20261211160000_owner.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -57,6 +58,18 @@ set role authenticated;
 -- Kev starts a church
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.create_church('Hope Valley Church', 'Student Ministries', 'Kev') is not null as church_created;
+do $$ begin
+  assert (select status from public.churches) = 'pending', 'new teams wait for approval';
+  begin
+    update public.churches set status = 'approved';
+    raise exception 'admin approved own team';
+  exception when raise_exception then
+    if sqlerrm = 'admin approved own team' then raise; end if;
+  end;
+end $$;
+reset role;
+update public.churches set status = 'approved';
+set role authenticated;
 
 -- Kev invites Sam (coordinator) and two leaders
 insert into public.members (church_id, name, phone, role, group_id)
@@ -561,6 +574,53 @@ do $$ begin
   assert (select count(*) from public.pack_questions) = 0, 'other church sees no questions';
   assert (select count(*) from public.focus_items) = 0, 'other church sees no focus';
   assert not public.can_see_photo((select '00000000-0000-0000-0000-000000000000/people/11111111-1111-1111-1111-111111111111.jpg')), 'no stray photos';
+end $$;
+
+-- Owner console: Kinector's owner approves teams and answers help; nobody else can
+do $$ begin
+  assert (select status from public.churches) = 'pending', 'new team waits';
+  assert (select count(*) from public.access_requests) = 0, 'teams cannot see website requests';
+  begin perform * from public.owner_teams(); raise exception 'non-owner listed teams';
+  exception when raise_exception then if sqlerrm = 'non-owner listed teams' then raise; end if; end;
+end $$;
+insert into public.help_requests (church_id, member_id, body)
+select church_id, id, 'How do I invite my coaches?' from public.members where name = 'Pat';
+do $$ begin
+  begin
+    insert into public.help_replies (request_id, from_owner, body) select id, true, 'fake owner' from public.help_requests;
+    raise exception 'pretended to be owner';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin assert (select count(*) from public.help_requests) = 0, 'others cannot see someone''s help question'; end $$;
+reset role;
+insert into public.platform_owners (user_id) values ('00000000-0000-0000-0000-00000000000a');
+insert into public.access_requests (name, team, email) values ('Jo', 'Grace Church', 'jo@example.com');
+do $$ begin
+  assert (select count(*) from public.help_push_targets('help', (select id from public.help_requests), '00000000-0000-0000-0000-00000000000e')) = 1, 'owner hears about help questions';
+  assert (select count(*) from public.help_push_targets('help', (select id from public.help_requests), '00000000-0000-0000-0000-00000000000c')) = 0, 'only the asker triggers it';
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert public.is_owner(), 'Kev is owner';
+  assert (select count(*) from public.owner_teams()) = 2, 'owner sees every team';
+  assert (select people from public.owner_teams() where name = 'Lakeside Tigers') = 1, 'owner sees team size';
+  assert (select count(*) from public.access_requests) = 1, 'owner sees website requests';
+  assert (select count(*) from public.help_requests) = 1, 'owner sees help questions';
+end $$;
+update public.churches set status = 'approved', plan = 'starter' where name = 'Lakeside Tigers';
+insert into public.help_replies (request_id, from_owner, name, body) select id, true, 'Kevin', 'Go to Leaders and tap Invite.' from public.help_requests;
+do $$ begin
+  assert (select status from public.churches where name = 'Lakeside Tigers') = 'approved', 'owner approved the team';
+  assert (select status from public.help_requests) = 'answered', 'owner reply marks it answered';
+  assert (select asker_name || '@' || team_name from public.help_requests) = 'Pat@Lakeside Tigers', 'owner sees who asked';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+do $$ begin
+  assert (select status from public.churches) = 'approved', 'team sees it was approved';
+  assert (select count(*) from public.help_replies where from_owner) = 1, 'asker sees the owner''s answer';
 end $$;
 
 -- Someone with no invite claims nothing

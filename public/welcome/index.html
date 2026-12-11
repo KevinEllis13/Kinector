@@ -221,6 +221,26 @@
   </footer>
 
   <script>
+    // Early-access requests also go straight to Kevin's owner console (and buzz his phone).
+    // This is the public sign-in key, not a secret.
+    const SB = "https://hsvculbfrypzxjknwpaz.supabase.co";
+    const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdmN1bGJmcnlwenhqa253cGF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjY1MDEsImV4cCI6MjExMjU0MjUwMX0.Enw106wa10rXKkopiw_IpMiRyBb6HpnxxQqswL6ocsg";
+    const form = document.querySelector("form[name=early-access]");
+    let sending = false;
+    form.addEventListener("submit", async (e) => {
+      if (sending) return;
+      e.preventDefault();
+      sending = true;
+      form.querySelector("button[type=submit]").disabled = true;
+      const data = Object.fromEntries(new FormData(form));
+      try {
+        await Promise.race([
+          fetch(SB + "/functions/v1/push", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: JSON.stringify({ action: "request", ...data }) }),
+          new Promise((r) => setTimeout(r, 5000)),
+        ]);
+      } catch (_) { /* the Netlify copy below still saves it */ }
+      form.submit();
+    });
     document.getElementById("yr").textContent = new Date().getFullYear();
     const buttons = document.querySelectorAll(".toggle button");
     buttons.forEach((b) => b.addEventListener("click", () => {

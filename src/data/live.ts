@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Api, AttendanceNight, Chat, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, SentText, SmsListInfo, Student,
   TextLine, TextThread, Win,
+  AccessRequest, HelpReply, HelpRequest, OwnerTeam,
 } from "./types";
 import { listsFor } from "../lib/words";
 import { isStaff as isStaffRole, normalizePhone } from "../lib/format";
@@ -83,16 +84,22 @@ export function liveApi(sb: SupabaseClient): Api {
     const rows = check(await sb.rpc("claim_membership")) as Row[] | null;
     const row = rows?.[0];
     if (!row) return (me = null);
-    const church = check(await sb.from("churches").select("id, name, org_type, features, plan, founding, ministries(name)").eq("id", row.church_id).single()) as Row;
+    // "status" arrives with the owner-console update; until it's run, every team counts as approved.
+    const withStatus = await sb.from("churches").select("id, name, org_type, features, plan, founding, status, ministries(name)").eq("id", row.church_id).single();
+    const church = (withStatus.error
+      ? check(await sb.from("churches").select("id, name, org_type, features, plan, founding, ministries(name)").eq("id", row.church_id).single())
+      : withStatus.data) as Row;
+    const owner = await sb.rpc("is_owner");
     me = {
       member: toMember(row),
-      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church", features: church.features ?? {}, plan: church.plan ?? "free", founding: !!church.founding },
+      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church", features: church.features ?? {}, plan: church.plan ?? "free", founding: !!church.founding, status: church.status ?? "approved" },
+      isOwner: owner.data === true,
     };
     return me;
   }
 
   /** Tell the people who should know, on their phones. Never holds up or breaks the action itself. */
-  function notify(kind: "problem" | "reply" | "chat" | "task" | "pack", item: string) {
+  function notify(kind: "problem" | "reply" | "chat" | "task" | "pack" | "help" | "help_reply", item: string) {
     void sb.functions.invoke("push", { body: { action: "notify", kind, item } }).catch(() => {});
   }
 
@@ -604,6 +611,49 @@ export function liveApi(sb: SupabaseClient): Api {
       return () => { void sb.removeChannel(channel); };
     },
 
+    async listHelp() {
+      const rows = check(await sb.from("help_requests").select("*").order("updated_at", { ascending: false })) as Row[];
+      return rows.map(toHelp);
+    },
+    async helpReplies(id) {
+      const rows = check(await sb.from("help_replies").select("id, from_owner, name, body, created_at").eq("request_id", id).order("created_at")) as Row[];
+      return rows.map((r): HelpReply => ({ id: r.id, fromOwner: r.from_owner, name: r.name, body: r.body, createdAt: r.created_at }));
+    },
+    async askHelp(body) {
+      const { member, church } = ctx();
+      const id = crypto.randomUUID();
+      check(await sb.from("help_requests").insert({ id, church_id: church.id, member_id: member.id, body }));
+      notify("help", id);
+    },
+    async replyHelp(rid, body) {
+      const id = crypto.randomUUID();
+      const m = ctx();
+      check(await sb.from("help_replies").insert({ id, request_id: rid, from_owner: !!m.isOwner, name: m.isOwner ? "Kinector" : m.member.name, body }));
+      notify("help_reply", id);
+    },
+    async setHelpStatus(id, status) {
+      check(await sb.from("help_requests").update({ status }).eq("id", id));
+    },
+    async ownerTeams() {
+      const rows = check(await sb.rpc("owner_teams")) as Row[];
+      return rows.map((r): OwnerTeam => ({
+        id: r.id, name: r.name, type: r.org_type ?? "church", status: r.status, plan: r.plan ?? "free", founding: !!r.founding,
+        createdAt: r.created_at, adminName: r.admin_name ?? "", adminPhone: r.admin_phone ?? "", people: r.people ?? 0,
+      }));
+    },
+    async setTeam(id, patch) {
+      check(await sb.from("churches").update(patch).eq("id", id));
+    },
+    async accessRequests() {
+      const rows = check(await sb.from("access_requests").select("*").order("created_at", { ascending: false })) as Row[];
+      return rows.map((r): AccessRequest => ({
+        id: r.id, name: r.name, team: r.team, teamType: r.team_type, size: r.size, email: r.email, phone: r.phone, notes: r.notes, status: r.status, createdAt: r.created_at,
+      }));
+    },
+    async setRequestStatus(id, status) {
+      check(await sb.from("access_requests").update({ status }).eq("id", id));
+    },
+
     async summarize(kind, text, context) {
       const today = new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
       const { data, error } = await sb.functions.invoke("summarize", { body: { kind, text, context, today } });
@@ -611,4 +661,8 @@ export function liveApi(sb: SupabaseClient): Api {
       return data.result as Record<string, unknown>;
     },
   };
+}
+
+function toHelp(r: Row): HelpRequest {
+  return { id: r.id, memberId: r.member_id, askerName: r.asker_name, teamName: r.team_name, body: r.body, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at };
 }

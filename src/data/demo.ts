@@ -4,6 +4,7 @@ import { TEXTS } from "../lib/plans";
 import type {
   Api, AttendanceNight, CalEvent, Church, OrgType, Chat, Feature, FocusItem, Goal, GoalUpdate, PackQuestion, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, TextUsage, Win,
+  AccessRequest, HelpReply, HelpRequest, OwnerTeam,
 } from "./types";
 import { addDays, COLORS, localDate, mondayOf, nextWeekday } from "../lib/format";
 import { divisionOf, groupTextBody, nextSendTime, segments } from "../lib/texting";
@@ -36,10 +37,14 @@ interface DemoState {
   focus: Record<string, FocusItem[]>; // by week_of (Monday)
   questions: PackQuestion[];
   features?: Partial<Record<Feature, boolean>>;
+  help: HelpRequest[];
+  helpReplies: Record<string, HelpReply[]>;
+  teams: OwnerTeam[];
+  requests: AccessRequest[];
 }
 
-const KEY = "kinector-demo-v9";
-const VERSION = 9;
+const KEY = "kinector-demo-v10";
+const VERSION = 10;
 const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
   church: { name: "Hope Valley Church", ministry: "Student Ministries" },
   school: { name: "Lincoln High School", ministry: "Student Life" },
@@ -316,6 +321,20 @@ function seed(): DemoState {
       { id: id("pq"), packId: "pk-3", packTitle: "The gift of peace", memberId: "der", body: "What do I say if a student says they don't feel any peace from God right now?", answered: false, at: ago(0, 5) },
       { id: id("pq"), packId: "pk-2", packTitle: "The gift of hope", memberId: "jas", body: "Can we do the paper star activity with the whole room instead of small groups?", answered: true, at: ago(8) },
     ],
+    help: [
+      { id: "hq-1", memberId: "pat-x", askerName: "Pat Rivera", teamName: "Lakeside Tigers", body: "How do I add my assistant coaches? I only see my own name on Leaders.", status: "open", createdAt: ago(0, 3), updatedAt: ago(0, 3) },
+      { id: "hq-2", memberId: "kev", askerName: kevName, teamName: "Hope Valley Church", body: "Can parents get the weekly pack too?", status: "answered", createdAt: ago(2), updatedAt: ago(1) },
+    ],
+    helpReplies: { "hq-2": [{ id: id("hr"), fromOwner: true, name: "Kinector", body: "Not yet: packs go to leaders. Group texts to parents work today on the Growth plan.", createdAt: ago(1) }] },
+    teams: [
+      { id: "tm-1", name: "Grace Fellowship", type: "church", status: "pending", plan: "free", founding: false, createdAt: ago(0, 2), adminName: "Maria Lopez", adminPhone: "15125550142", people: 1 },
+      { id: "tm-2", name: "Lakeside Tigers", type: "sports", status: "approved", plan: "starter", founding: true, createdAt: ago(3), adminName: "Pat Rivera", adminPhone: "15125550177", people: 14 },
+      { id: "demo-church", name: "Hope Valley Church", type: "church", status: "approved", plan: "growth", founding: true, createdAt: ago(30), adminName: kevName, adminPhone: "15550000000", people: 12 },
+    ],
+    requests: [
+      { id: "rq-1", name: "Jordan Hayes", team: "Cornerstone Youth", teamType: "Church or ministry", size: "11–40", email: "jordan@example.com", phone: "", notes: "We use GroupMe now and hate it.", status: "new", createdAt: ago(0, 1) },
+      { id: "rq-2", name: "Dana Wu", team: "Eastside Robotics", teamType: "School", size: "Up to 10", email: "dana@example.com", phone: "5125550199", notes: "", status: "contacted", createdAt: ago(2) },
+    ],
     version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance, contacts, consent, texts, inbound,
     chats, chatMessages, chatReads,
   };
@@ -369,6 +388,9 @@ const me = (): Member => {
   return m;
 };
 const isOversight = (r: Role) => r !== "leader";
+const ownerOnly = () => {
+  if (me().role !== "admin") throw new Error("Only Kinector's owner can do that.");
+};
 const adminOnly = () => {
   if (me().role !== "admin") throw new Error("Only the main admin sets goals.");
 };
@@ -428,7 +450,7 @@ export const demoApi: Api = {
 
   async currentUser() {
     if (!state.meId) return null;
-    return wait<Me>({ member: me(), church: church() });
+    return wait<Me>({ member: me(), church: church(), isOwner: me().role === "admin" });
   },
   async sendCode(phone) {
     if (phone.replace(/\D/g, "").length < 10) throw new Error("Enter a 10-digit mobile number.");
@@ -441,7 +463,7 @@ export const demoApi: Api = {
   async demoSignInAs(role) {
     state.meId = DEMO_ROLE[role];
     save();
-    return wait<Me>({ member: me(), church: church() });
+    return wait<Me>({ member: me(), church: church(), isOwner: me().role === "admin" });
   },
   async createChurch() {
     throw new Error("Starting a new church needs the real app connected. This is the demo.");
@@ -931,6 +953,55 @@ export const demoApi: Api = {
     return wait(out);
   },
 
+  async listHelp() {
+    const mine = me().role === "admin" ? state.help : state.help.filter((h) => h.memberId === me().id);
+    return wait([...mine].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+  },
+  async helpReplies(hid) {
+    return wait(state.helpReplies[hid] ?? []);
+  },
+  async askHelp(body) {
+    const m = me();
+    state.help.unshift({ id: id("hq"), memberId: m.id, askerName: m.name, teamName: church().name, body, status: "open", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    save();
+    await wait(null);
+  },
+  async replyHelp(hid, body) {
+    const owner = me().role === "admin";
+    (state.helpReplies[hid] ??= []).push({ id: id("hr"), fromOwner: owner, name: owner ? "Kinector" : me().name, body, createdAt: new Date().toISOString() });
+    const h = state.help.find((x) => x.id === hid);
+    if (h) Object.assign(h, { status: owner ? "answered" : "open", updatedAt: new Date().toISOString() });
+    save();
+    await wait(null);
+  },
+  async setHelpStatus(hid, status) {
+    const h = state.help.find((x) => x.id === hid);
+    if (h) h.status = status;
+    save();
+    await wait(null);
+  },
+  async ownerTeams() {
+    ownerOnly();
+    return wait([...state.teams].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt.localeCompare(a.createdAt)));
+  },
+  async setTeam(tid, patch) {
+    ownerOnly();
+    const t = state.teams.find((x) => x.id === tid);
+    if (t) Object.assign(t, patch);
+    save();
+    await wait(null);
+  },
+  async accessRequests() {
+    ownerOnly();
+    return wait(state.requests);
+  },
+  async setRequestStatus(rid, status) {
+    ownerOnly();
+    const r = state.requests.find((x) => x.id === rid);
+    if (r) r.status = status;
+    save();
+    await wait(null);
+  },
   async summarize() {
     return null; // Demo mode has no AI key; the app shows the words as spoken.
   },
