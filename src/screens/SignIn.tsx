@@ -55,6 +55,7 @@ export function SignIn() {
         </div>
         <button className="btn full" disabled={busy}>{busy ? "Sending…" : "Text me a code"}</button>
         <p className="note center">Only people your team invites can sign in. Message and data rates may apply.</p>
+        <p className="note center"><a href="/welcome/">New to Kinector? See what it does and get early access</a></p>
       </form>
     );
   } else if (step === "code") {
@@ -78,7 +79,7 @@ export function SignIn() {
     );
   } else if (step === "pick") {
     const roles = [
-      ["staff", "Staff", "KevyK, Student Ministries Pastor"],
+      ["staff", "Staff", "Kevin Ellis, Student Ministries Pastor"],
       ["coordinator", "Coordinator", "Sam Carter, HS Guys"],
       ["leader", "Leader", "Marcus Reed, 9th grade guys"],
     ] as const;

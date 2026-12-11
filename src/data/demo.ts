@@ -38,8 +38,8 @@ interface DemoState {
   features?: Partial<Record<Feature, boolean>>;
 }
 
-const KEY = "kinector-demo-v8";
-const VERSION = 8;
+const KEY = "kinector-demo-v9";
+const VERSION = 9;
 const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
   church: { name: "Hope Valley Church", ministry: "Student Ministries" },
   school: { name: "Lincoln High School", ministry: "Student Life" },
@@ -67,7 +67,7 @@ function seed(): DemoState {
     color: "",
   });
   const members = [
-    m("kev", "KevyK", "admin", "Student Ministries Pastor", null, "15550000000", null),
+    m("kev", "Kevin Ellis", "admin", "Student Ministries Pastor", null, "15550000000", null),
     m("sam", "Sam Carter", "coordinator", "HS Guys Coordinator", "hsb", "15552014410", "2022-08-01"),
     m("rach", "Rachel Nguyen", "coordinator", "HS Girls Coordinator", "hsg", "15552017782", "2021-01-01"),
     m("mar", "Marcus Reed", "leader", "9th grade guys", "hsb", "15553401193", "2025-09-01"),
@@ -83,13 +83,13 @@ function seed(): DemoState {
   });
   const checkins = [
     ck("mar", 12, "Sam Carter", "Coffee after group", "Marcus feels good about his 9th grade guys but two of them talk over discussion. Work schedule changes in January.", "Check in about January schedule"),
-    ck("tyl", 34, "KevyK", "Phone call", "Tyler is tired; new baby at home. Wants a co-leader for spring.", "Find a co-leader for 11th grade guys"),
+    ck("tyl", 34, "Kevin Ellis", "Phone call", "Tyler is tired; new baby at home. Wants a co-leader for spring.", "Find a co-leader for 11th grade guys"),
     ck("oli", 52, "Rachel Nguyen", "Lunch", "Olivia is doing well, wants more training on handling anxiety conversations.", "Send anxiety training video"),
-    ck("han", 27, "KevyK", "After Wednesday night", "First semester going well. Asked for help with quiet girls who don't open up."),
+    ck("han", 27, "Kevin Ellis", "After Wednesday night", "First semester going well. Asked for help with quiet girls who don't open up."),
     ck("jas", 6, "Rachel Nguyen", "Text check-in", "Excited about retreat; will drive 4 girls."),
     ck("der", 19, "Sam Carter", "Breakfast", "Seniors are stressed about college apps. Derek wants to do a senior night in February.", "Put senior night on the calendar"),
-    ck("sam", 9, "KevyK", "Coordinator 1:1", "Sam is ready to take on onboarding new guy leaders."),
-    ck("rach", 41, "KevyK", "Coordinator 1:1", "Rachel stretched thin with two kids in sports.", "Ask about sharing load with Jasmine"),
+    ck("sam", 9, "Kevin Ellis", "Coordinator 1:1", "Sam is ready to take on onboarding new guy leaders."),
+    ck("rach", 41, "Kevin Ellis", "Coordinator 1:1", "Rachel stretched thin with two kids in sports.", "Ask about sharing load with Jasmine"),
   ];
 
   const pr = (p: Partial<Problem> & { replies?: ProblemReply[] }) => ({

@@ -3,8 +3,8 @@ import { cleanDraft, mailtoLink, plainDraft } from "../lib/drafts";
 
 describe("assistant drafts", () => {
   it("writes a check-in to a parent about a missing student", () => {
-    const d = plainDraft({ channel: "text", toName: "Angela Thompson", from: "KevyK Ellis", org: "Hope Valley Church", said: "", about: "Ava Thompson", weeks: 3 });
-    expect(d.body).toMatch(/^Hi Angela, this is KevyK from Hope Valley Church\./);
+    const d = plainDraft({ channel: "text", toName: "Angela Thompson", from: "Kevin Ellis", org: "Hope Valley Church", said: "", about: "Ava Thompson", weeks: 3 });
+    expect(d.body).toMatch(/^Hi Angela, this is Kevin from Hope Valley Church\./);
     expect(d.body).toContain("missed Ava the last 3 weeks");
   });
   it("email has a subject and greeting", () => {

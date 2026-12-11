@@ -28,7 +28,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        navigateFallbackDenylist: [/^\/functions\//],
+        navigateFallbackDenylist: [/^\/functions\//, /^\/welcome/],
         // The name-tag finder is large; it downloads the first time someone adds a photo.
         globIgnores: ["ocr/**"],
         // Shows phone notifications and opens the right screen when one is tapped.
