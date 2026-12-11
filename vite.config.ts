@@ -31,6 +31,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/functions\//],
         // The name-tag finder is large; it downloads the first time someone adds a photo.
         globIgnores: ["ocr/**"],
+        // Shows phone notifications and opens the right screen when one is tapped.
+        importScripts: ["push-sw.js"],
       },
     }),
   ],

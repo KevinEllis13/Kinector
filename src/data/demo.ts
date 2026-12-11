@@ -685,6 +685,14 @@ export const demoApi: Api = {
     save();
     return wait({ added, updated });
   },
+  async pushKey() {
+    throw new Error("Phone notifications work in the real app, not the demo.");
+  },
+  async savePush() {},
+  async removePush() {},
+  async testPush() {
+    return 0;
+  },
   async textUsage() {
     return wait(demoTextUsage());
   },

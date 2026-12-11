@@ -385,6 +385,14 @@ export interface Api {
   textingReady(): Promise<{ ready: boolean; number: string | null }>;
   /** Texts used this month and how many the plan includes. */
   textUsage(): Promise<TextUsage>;
+
+  // Phone notifications (web push)
+  /** The server's public push key, for subscribing this phone. */
+  pushKey(): Promise<string>;
+  savePush(sub: { endpoint: string; p256dh: string; auth: string }): Promise<void>;
+  removePush(endpoint: string): Promise<void>;
+  /** Sends "Notifications are on" to your own phones; returns how many got it. */
+  testPush(): Promise<number>;
   smsLists(): Promise<SmsListInfo[]>;
   listContacts(): Promise<Contact[]>;
   consents(): Promise<Record<string, Consent>>; // phone -> permission; missing = not asked

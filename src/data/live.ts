@@ -88,6 +88,11 @@ export function liveApi(sb: SupabaseClient): Api {
     return me;
   }
 
+  /** Tell the people who should know, on their phones. Never holds up or breaks the action itself. */
+  function notify(kind: "problem" | "reply" | "chat" | "task" | "pack", item: string) {
+    void sb.functions.invoke("push", { body: { action: "notify", kind, item } }).catch(() => {});
+  }
+
   return {
     mode: "live",
 
@@ -198,6 +203,7 @@ export function liveApi(sb: SupabaseClient): Api {
           urgency: p.urgency, transcript: p.transcript, photos: p.photos ?? [],
         }).select().single(),
       ) as Row;
+      notify("problem", row.id);
       return toProblem(row);
     },
     async updateProblem(pid, patch) {
@@ -208,7 +214,9 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async replyToProblem(pid, body) {
       const { church, member } = ctx();
-      check(await sb.from("problem_replies").insert({ church_id: church.id, problem_id: pid, by_member_id: member.id, body }));
+      const id = crypto.randomUUID();
+      check(await sb.from("problem_replies").insert({ id, church_id: church.id, problem_id: pid, by_member_id: member.id, body }));
+      notify("reply", id);
     },
 
     async listWins() {
@@ -268,6 +276,7 @@ export function liveApi(sb: SupabaseClient): Api {
           ? await sb.from("packs").update(packRow(input)).eq("id", pid).select().single()
           : await sb.from("packs").insert({ ...packRow(input), church_id: church.id, created_by: member.id }).select().single(),
       ) as Row;
+      if (!pid) notify("pack", row.id);
       return toPack(row, null);
     },
     async packProgress(packId) {
@@ -308,6 +317,23 @@ export function liveApi(sb: SupabaseClient): Api {
       check(await sb.rpc("save_attendance", { leader: n.leaderMemberId, night: n.date, present: n.present, guest_count: n.guests }));
     },
 
+    async pushKey() {
+      const { data, error } = await sb.functions.invoke("push", { body: { action: "key" } });
+      if (error) throw await fnError(error);
+      return String(data.publicKey);
+    },
+    async savePush(sub) {
+      const { church, member } = ctx();
+      check(await sb.from("push_subscriptions").upsert({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, member_id: member.id, church_id: church.id }));
+    },
+    async removePush(endpoint) {
+      check(await sb.from("push_subscriptions").delete().eq("endpoint", endpoint));
+    },
+    async testPush() {
+      const { data, error } = await sb.functions.invoke("push", { body: { action: "test" } });
+      if (error) throw await fnError(error);
+      return Number(data.sent ?? 0);
+    },
     async textUsage() {
       const rows = check(await sb.rpc("text_usage", { c: ctx().church.id })) as Row[] | null;
       return { used: rows?.[0]?.used ?? 0, allowance: rows?.[0]?.allowance ?? 0 };
@@ -441,7 +467,13 @@ export function liveApi(sb: SupabaseClient): Api {
     async saveTask(t, tid) {
       const { church, member } = ctx();
       const row = { title: t.title, assignee_member_id: t.assigneeMemberId, due_date: t.dueDate };
-      check(tid ? await sb.from("tasks").update(row).eq("id", tid) : await sb.from("tasks").insert({ ...row, church_id: church.id, created_by: member.id }));
+      if (tid) {
+        check(await sb.from("tasks").update(row).eq("id", tid));
+      } else {
+        const id = crypto.randomUUID();
+        check(await sb.from("tasks").insert({ ...row, id, church_id: church.id, created_by: member.id }));
+        notify("task", id);
+      }
     },
     async setTaskDone(tid, done) {
       check(await sb.from("tasks").update({ done }).eq("id", tid));
@@ -551,7 +583,9 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async sendChat(chatId, body) {
       const { church, member } = ctx();
-      check(await sb.from("chat_messages").insert({ chat_id: chatId, church_id: church.id, by_member_id: member.id, body }));
+      const id = crypto.randomUUID();
+      check(await sb.from("chat_messages").insert({ id, chat_id: chatId, church_id: church.id, by_member_id: member.id, body }));
+      notify("chat", id);
     },
     async markChatRead(chatId) {
       const { church, member } = ctx();

@@ -15,6 +15,7 @@ import { useUnreadTexts } from "./Texts";
 import { listName, listsFor } from "../lib/words";
 import { TaskRow } from "./Plan";
 import { GoalRow } from "./Goals";
+import { NotificationNudge } from "../components/Notifications";
 import { FocusCard, QuestionsCard, VideoPrompt, WeekEvents } from "./ThisWeek";
 import { useGoals, useTasks } from "../data/hooks";
 
@@ -55,6 +56,7 @@ function StaffHome() {
     <>
       <h1>{greeting()}, {firstName(member.name)}</h1>
       <p className="sub">{church.ministry} · {today}</p>
+      <NotificationNudge />
 
       {urgent && (
         <Link className="card tap urgent" to={`/problems/${urgent.id}`}>
@@ -206,6 +208,7 @@ function LeaderHome() {
     <>
       <h1>Hey {firstName(member.name)} 👋</h1>
       <p className="sub">Here's your week{member.title ? ` · ${member.title}` : ""}</p>
+      <NotificationNudge />
       {f.packs && <VideoPrompt pack={pack} />}
       {f.focus && <FocusCard />}
       <div className="quick">

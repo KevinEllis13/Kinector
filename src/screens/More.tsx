@@ -1,3 +1,4 @@
+import { NotificationSettings } from "../components/Notifications";
 import { PhotoButtons } from "../photos/ProfilePhoto";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -102,6 +103,8 @@ export function Profile() {
         <ErrorNote error={save.error} />
         <button className="btn full" disabled={save.isPending || !f.name.trim()}>{save.isPending ? "Saving…" : "Save"}</button>
       </form>
+      <h2>Notifications</h2>
+      <NotificationSettings />
     </>
   );
 }

@@ -34,6 +34,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211120000_plans.sql
 \ir ../migrations/20261211130000_profile_photos.sql
 \ir ../migrations/20261211140000_text_allowance.sql
+\ir ../migrations/20261211150000_push.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -508,6 +509,36 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 do $$ begin assert (select count(*) from public.text_usage((select id from public.churches where name = 'Hope Valley Church' limit 1))) = 0, 'other teams cannot see usage'; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 
+-- Phone notifications: only the author can trigger them, and only people who can see it hear about it
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+insert into public.push_subscriptions (endpoint, member_id, church_id, p256dh, auth)
+select 'https://push.example/marcus', id, church_id, 'k', 'a' from public.members where name = 'Marcus';
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 1, 'sees own subscription';
+  begin
+    insert into public.push_subscriptions (endpoint, member_id, church_id, p256dh, auth)
+    select 'https://push.example/fake', id, church_id, 'k', 'a' from public.members where name = 'Hannah';
+    raise exception 'saved for someone else';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.push_keys) = 0, 'nobody in the app can read the push keys';
+  begin
+    perform * from public.push_targets('problem', gen_random_uuid(), auth.uid());
+    raise exception 'called push_targets';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ declare p uuid; begin
+  select id into p from public.problems where title = 'Two guys disrupting';
+  assert (select string_agg(m.name, ',' order by m.name) from public.push_targets('problem', p, '00000000-0000-0000-0000-00000000000c') t join public.members m on m.id = t.member_id) = 'Kev,Sam',
+    'new problem goes to staff and coordinators, not the author or other leaders';
+  assert (select count(*) from public.push_targets('problem', p, '00000000-0000-0000-0000-00000000000d')) = 0, 'only the author can send it';
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+
+-- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Lakeside Tigers', 'Basketball', 'Pat', 'sports') is not null as other_church_created;
 do $$ begin
