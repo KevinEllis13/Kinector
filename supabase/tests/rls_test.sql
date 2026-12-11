@@ -27,6 +27,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211060000_any_team.sql
 \ir ../migrations/20261211070000_goals_custom.sql
 \ir ../migrations/20261211080000_focus_questions.sql
+\ir ../migrations/20261211090000_assistant.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;

@@ -13,6 +13,7 @@ import { Attendance } from "./screens/Attendance";
 import { Groups } from "./screens/Groups";
 import { Calendar, Tasks } from "./screens/Plan";
 import { Goals } from "./screens/Goals";
+import { Assistant } from "./screens/Assistant";
 import { ChatView, Chats } from "./screens/Chats";
 import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
 
@@ -36,6 +37,7 @@ export function App() {
           <Route path="packs/:id/edit" element={<PackEditor />} />
           <Route path="attendance" element={<Attendance />} />
           <Route path="texts" element={<Texts />} />
+          <Route path="assistant" element={<Assistant />} />
           <Route path="texts/replies" element={<TextReplies />} />
           <Route path="texts/to/:phone" element={<TextThreadView />} />
           <Route path="texts/families" element={<Families />} />

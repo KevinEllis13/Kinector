@@ -353,7 +353,8 @@ function EditFamily({ contact, consents, onClose }: { contact: Contact; consents
   const phones = { studentPhone: normalizePhone(f.studentPhone), parentPhone: normalizePhone(f.parentPhone), parent2Phone: normalizePhone(f.parent2Phone) };
   const [ok, setOk] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(Object.values(phones).filter(Boolean).map((p) => [p, consents[p] === "yes"])));
-  const bad = Object.values(phones).some((p) => p && p.length < 11);
+  const badEmail = (e: string) => !!e.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
+  const bad = Object.values(phones).some((p) => p && p.length < 11) || badEmail(f.parentEmail) || badEmail(f.parent2Email);
 
   const save = useAction(async () => {
     await api.saveContact({ ...f, name: f.name.trim(), grade: f.grade.trim(), ...phones });
@@ -391,9 +392,13 @@ function EditFamily({ contact, consents, onClose }: { contact: Contact; consents
       <div className="field"><label htmlFor="fam-pn">Parent name</label>
         <input id="fam-pn" value={f.parentName} onChange={(e) => setF({ ...f, parentName: e.target.value })} /></div>
       {phoneField("parentPhone", "Parent's cell")}
+      <div className="field"><label htmlFor="fam-pe">Parent's email (optional)</label>
+        <input id="fam-pe" type="email" inputMode="email" value={f.parentEmail} onChange={(e) => setF({ ...f, parentEmail: e.target.value })} /></div>
       <div className="field"><label htmlFor="fam-p2n">Second parent (optional)</label>
         <input id="fam-p2n" value={f.parent2Name} onChange={(e) => setF({ ...f, parent2Name: e.target.value })} /></div>
       {phoneField("parent2Phone", "Second parent's cell")}
+      <div className="field"><label htmlFor="fam-p2e">Second parent's email (optional)</label>
+        <input id="fam-p2e" type="email" inputMode="email" value={f.parent2Email} onChange={(e) => setF({ ...f, parent2Email: e.target.value })} /></div>
       <ErrorNote error={save.error} />
       <button className="btn full" disabled={save.isPending || !f.name.trim() || bad}
         onClick={() => save.mutate(undefined, { onSuccess: () => { toast("Saved"); onClose(); } })}>

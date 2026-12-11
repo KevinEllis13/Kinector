@@ -179,6 +179,8 @@ export interface Contact {
   parentPhone: string;
   parent2Name: string;
   parent2Phone: string;
+  parentEmail: string;
+  parent2Email: string;
 }
 
 export type Consent = "yes" | "no" | "stopped"; // no = not asked yet
@@ -290,7 +292,7 @@ export interface GoalUpdate { id: string; amount: number; note: string; by: stri
 /** A suggested goal from the AI helper or the idea list. */
 export interface GoalIdea { title: string; target: number; unit: string; category: string; why: string }
 
-export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply" | "goals";
+export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply" | "goals" | "draft";
 
 export interface AiContext {
   about?: string;
@@ -299,6 +301,10 @@ export interface AiContext {
   team?: string; // kind of team, for goal ideas
   existing?: string[]; // goals already set
   numbers?: string; // e.g. "about 80 each week, 12 leaders"
+  channel?: "text" | "email"; // assistant drafts
+  to?: string; // who it's for, e.g. "Angela Thompson, parent of Ava (grade 11)"
+  facts?: string; // what the app knows, e.g. "missed the last 3 Wednesdays"
+  history?: string[]; // recent text messages, oldest first, "Them: …" / "Us: …"
 }
 
 export type SignInResult =

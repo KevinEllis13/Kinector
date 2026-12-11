@@ -22,6 +22,7 @@ export function More() {
       <div className="more">
         <Link to="/week"><Icon name="book" />Weekly pack<span>{isOversight(member.role) ? "Write and send" : "Guide, video, content"}</span></Link>
         <Link to="/attendance"><Icon name="roll" />Attendance<span>{isOversight(member.role) ? "Trends and missing" : "Check off your group"}</span></Link>
+        {isStaff(member.role) && <Link to="/assistant"><Icon name="sms" />Assistant<span>AI drafts texts and emails</span></Link>}
         {isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>{Cap(words.people)} and {words.families}</span></Link>}
         {!isStaff(member.role) && (member.role === "coordinator" || member.canSeeContacts) &&
           <Link to="/families"><Icon name="phone" />Family numbers<span>{member.role === "coordinator" ? `Your group's ${words.families}` : `Your ${words.people}' ${words.families}`}</span></Link>}

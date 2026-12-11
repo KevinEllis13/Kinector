@@ -45,6 +45,7 @@ const toContact = (r: Row): Contact => {
   return {
     studentId: r.id, name: r.name, grade: r.grade, studentPhone: c.student_phone ?? "", parentName: c.parent_name ?? "",
     parentPhone: c.parent_phone ?? "", parent2Name: c.parent2_name ?? "", parent2Phone: c.parent2_phone ?? "",
+    parentEmail: c.parent_email ?? "", parent2Email: c.parent2_email ?? "",
   };
 };
 
@@ -326,7 +327,8 @@ export function liveApi(sb: SupabaseClient): Api {
       check(await sb.from("students").update({ name: c.name, grade: c.grade }).eq("id", c.studentId));
       check(await sb.from("student_contacts").upsert({
         student_id: c.studentId, church_id: church, student_phone: c.studentPhone, parent_name: c.parentName,
-        parent_phone: c.parentPhone, parent2_name: c.parent2Name, parent2_phone: c.parent2Phone, updated_at: new Date().toISOString(),
+        parent_phone: c.parentPhone, parent2_name: c.parent2Name, parent2_phone: c.parent2Phone,
+        parent_email: c.parentEmail.trim().toLowerCase(), parent2_email: c.parent2Email.trim().toLowerCase(), updated_at: new Date().toISOString(),
       }));
     },
     async setConsent(phone, yes) {

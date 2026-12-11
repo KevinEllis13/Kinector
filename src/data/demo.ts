@@ -36,8 +36,8 @@ interface DemoState {
   questions: PackQuestion[];
 }
 
-const KEY = "kinector-demo-v7";
-const VERSION = 7;
+const KEY = "kinector-demo-v8";
+const VERSION = 8;
 const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
   church: { name: "Hope Valley Church", ministry: "Student Ministries" },
   school: { name: "Lincoln High School", ministry: "Student Life" },
@@ -196,7 +196,8 @@ function seed(): DemoState {
     const parentFirst = ["Karen", "Mike", "Lisa", "David", "Angela", "Chris", "Rosa", "James", "Tasha", "Brian"][i % 10];
     const studentPhone = i % 6 === 5 ? "" : `1555${String(7000000 + i * 37).padStart(7, "0")}`; // a few students have no phone
     const parentPhone = `1555${String(8000000 + i * 41).padStart(7, "0")}`;
-    contacts[st.id] = { studentPhone, parentName: `${parentFirst} ${last}`, parentPhone, parent2Name: "", parent2Phone: "" };
+    contacts[st.id] = { studentPhone, parentName: `${parentFirst} ${last}`, parentPhone, parent2Name: "", parent2Phone: "",
+      parentEmail: i % 4 === 3 ? "" : `${parentFirst}.${last}@example.com`.toLowerCase(), parent2Email: "" };
     if (studentPhone && i % 9 !== 4) consent[studentPhone] = "yes";
     if (i % 11 !== 7) consent[parentPhone] = "yes";
   });
@@ -607,7 +608,7 @@ export const demoApi: Api = {
   },
   async listContacts() {
     const viewer = me();
-    const blank = { studentPhone: "", parentName: "", parentPhone: "", parent2Name: "", parent2Phone: "" };
+    const blank = { studentPhone: "", parentName: "", parentPhone: "", parent2Name: "", parent2Phone: "", parentEmail: "", parent2Email: "" };
     const visible = state.students.filter((st) =>
       viewer.role === "admin" || viewer.role === "staff" ||
       (viewer.role === "coordinator" && viewer.groupId !== null && st.groupId === viewer.groupId && !!state.contacts[st.id]) ||

@@ -82,6 +82,13 @@ function StaffHome() {
       </div>
 
       {isStaff(member.role) && <TextsCard />}
+      {isStaff(member.role) && (
+        <Link className="card tap" to="/assistant">
+          <div className="row"><span style={{ fontSize: 24 }} aria-hidden>✨</span>
+            <div className="grow"><div className="ttl">Assistant</div><div className="meta">Draft replies and reach out to families</div></div>
+            <Icon name="chev" size={18} /></div>
+        </Link>
+      )}
 
       <h2>Leaders to connect with <Link className="link" to="/leaders">All leaders</Link></h2>
       <div className="list">
