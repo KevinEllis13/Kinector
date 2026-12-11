@@ -1,0 +1,16 @@
+# Free hosting on Netlify. These two values are public by design (they ship inside the app
+# anyway); the database's privacy rules are what keep data safe. Never put secret keys here.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  VITE_SUPABASE_URL = "https://hsvculbfrypzxjknwpaz.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdmN1bGJmcnlwenhqa253cGF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjY1MDEsImV4cCI6MjExMjU0MjUwMX0.Enw106wa10rXKkopiw_IpMiRyBb6HpnxxQqswL6ocsg"
+
+# The service worker must always be checked for updates.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
