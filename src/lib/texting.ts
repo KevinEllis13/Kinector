@@ -1,14 +1,6 @@
 // Shared rules for group texts, used by the screens and by demo mode.
-import type { ContactImportRow, SmsList } from "../data/types";
+import type { ContactImportRow } from "../data/types";
 import { normalizePhone } from "./format";
-
-export const SMS_LISTS: SmsList[] = ["hs_students", "hs_parents", "ms_students", "ms_parents"];
-export const LIST_NAME: Record<SmsList, string> = {
-  hs_students: "High School students",
-  hs_parents: "High School parents",
-  ms_students: "Middle School students",
-  ms_parents: "Middle School parents",
-};
 
 /** Middle School = grades 6-8, High School = 9-12; falls back to the group's division. Same rule as the database. */
 export function divisionOf(grade: string, groupDivision = ""): "hs" | "ms" | null {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useMe } from "../auth/AuthProvider";
+import { useMe, useWords } from "../auth/AuthProvider";
 import { api, type ProblemStatus } from "../data";
 import { keys, useAction, useMemberLookup, useMembers, useProblem, useProblems } from "../data/hooks";
 import { firstName, isOversight, relTime } from "../lib/format";
@@ -58,6 +58,7 @@ export function Problems() {
 }
 
 export function ProblemView() {
+  const words = useWords();
   const { id = "" } = useParams();
   const { member } = useMe();
   const q = useProblem(id);
@@ -87,7 +88,7 @@ export function ProblemView() {
       </div>
       {p.urgency === "Urgent" && p.status !== "Resolved" && (
         <div className="card urgent" style={{ fontSize: 15 }}>
-          <b>Follow the church's child-safety reporting policy now.</b> If anyone is in danger, call 911 first. The app never replaces a phone call.
+          <b>Follow {words.safety} now.</b> If anyone is in danger, call 911 first. The app never replaces a phone call.
           {from && oversight && <div style={{ marginTop: 8 }}><a className="btn sm" href={`tel:+${from.phone}`} style={{ display: "inline-block", textDecoration: "none" }}>Call {firstName(from.name)}</a></div>}
         </div>
       )}

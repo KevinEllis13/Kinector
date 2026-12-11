@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: "Kinector",
         short_name: "Kinector",
-        description: "Keep your ministry team connected.",
+        description: "Kinecting your team to its mission and vision.",
         start_url: "./",
         scope: "./",
         display: "standalone",

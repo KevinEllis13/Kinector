@@ -1,11 +1,11 @@
 # Kinector
 
-Keep your ministry team connected. Kinector is a phone-first app for church staff, coordinators and volunteer leaders: raise problems by voice, log check-ins, share wins, and (soon) weekly leader packs, attendance, chats, tasks and group texts. It replaces GroupMe for the team.
+**Kinecting your team to its mission and vision.** Kinector is a phone-first app for any team that has staff, coordinators and leaders: church ministries, schools, sports teams, nonprofits and businesses. Raise problems by voice, log check-ins, share wins, send weekly leader packs, take attendance, chat, assign tasks, plan the calendar, track goals, and text the people you serve and their families. It replaces GroupMe for the team.
 
 - **Installable web app (PWA):** open the link on a phone, tap *Add to Home Screen*, and it works like an app.
 - **Voice first:** every place you would type has a mic. AI turns what you said into a clean summary, and you check it before anything is sent.
-- **One private account per church:** built from day one to be offered to other churches.
-- **Privacy enforced by the database:** leaders never see notes about themselves, problems go only to coordinators and staff, and one church can never see another's data.
+- **Any kind of team:** at sign-up you pick church, school, sports, nonprofit, business or other. The app's everyday words follow that choice ("students and parents", "athletes and parents"…), and each team is its own private account. (In the database the account table is still called `churches`.)
+- **Privacy enforced by the database:** leaders never see notes about themselves, problems go only to coordinators and staff, and one team can never see another's data.
 
 ## Try it right now (demo mode)
 

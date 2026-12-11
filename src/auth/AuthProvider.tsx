@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { wordsFor } from "../lib/words";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, type Me } from "../data";
 
@@ -38,6 +39,11 @@ export function useAuth() {
 }
 
 /** The signed-in person. Only use inside screens that require sign-in. */
+/** Everyday words for this kind of team ("students and parents", "athletes and parents"...). */
+export function useWords() {
+  return wordsFor(useMe().church.type);
+}
+
 export function useMe(): Me {
   const { me } = useAuth();
   if (!me) throw new Error("Not signed in");

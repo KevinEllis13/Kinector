@@ -32,7 +32,7 @@ export function Wins() {
   return (
     <>
       <h1>Wins</h1>
-      <p className="sub">Good things happening. Seen by the whole ministry.</p>
+      <p className="sub">Good things happening. Seen by the whole team.</p>
       <button className="btn full" style={{ marginBottom: 12 }} onClick={() => setSharing(true)}>
         <Icon name="mic" size={18} style={{ verticalAlign: -3 }} /> Share a win
       </button>

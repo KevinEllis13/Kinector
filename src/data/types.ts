@@ -4,10 +4,14 @@ export type Role = "admin" | "staff" | "coordinator" | "leader";
 export type ProblemStatus = "New" | "In progress" | "Resolved";
 export type Urgency = "Normal" | "Soon" | "Urgent";
 
+export type OrgType = "church" | "school" | "sports" | "nonprofit" | "business" | "other";
+
+/** One organization's private account (named "church" for history; any kind of team). */
 export interface Church {
   id: string;
   name: string;
-  ministry: string; // e.g. "Student Ministries"
+  ministry: string; // the program name, e.g. "Student Ministries"
+  type: OrgType;
 }
 
 export interface Group {
@@ -156,7 +160,7 @@ export interface AttendanceNight {
 }
 
 // ---- Group texts (students and parents get texts only, never the app)
-export type SmsList = "hs_students" | "hs_parents" | "ms_students" | "ms_parents";
+export type SmsList = "hs_students" | "hs_parents" | "ms_students" | "ms_parents" | "all_students" | "all_parents";
 
 export interface SmsListInfo {
   list: SmsList;
@@ -298,12 +302,13 @@ export interface Api {
   currentUser(): Promise<Me | null>;
   sendCode(phone: string): Promise<void>;
   verifyCode(phone: string, code: string): Promise<SignInResult>;
-  createChurch(input: { church: string; ministry: string; name: string }): Promise<Me>;
+  createChurch(input: { church: string; ministry: string; name: string; type: OrgType }): Promise<Me>;
   signOut(): Promise<void>;
   demoSignInAs?(role: "staff" | "coordinator" | "leader"): Promise<Me>;
 
   // People
   listGroups(): Promise<Group[]>;
+  saveGroup(input: { name: string; division: string; isOpen: boolean }, id?: string): Promise<void>; // admins
   listMembers(): Promise<Member[]>;
   lastConnected(): Promise<Record<string, string>>; // memberId -> ISO date (only people you may see)
   inviteMember(invite: Invite): Promise<Member>;

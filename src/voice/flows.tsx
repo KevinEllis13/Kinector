@@ -1,4 +1,5 @@
 // The voice flows: raise a problem, share a win, log a check-in.
+import { useWords } from "../auth/AuthProvider";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Member, type Urgency } from "../data";
@@ -33,6 +34,7 @@ export function RaiseProblemSheet({ onClose, startTyping }: { onClose: () => voi
 }
 
 function ProblemReview({ said, ai, aiNote, onDone }: ReviewProps & { onDone: () => void }) {
+  const words = useWords();
   const [p, setP] = useState(() => cleanProblem(ai, said));
   const toast = useToast();
   const nav = useNavigate();
@@ -54,7 +56,7 @@ function ProblemReview({ said, ai, aiNote, onDone }: ReviewProps & { onDone: () 
       </div>
       {p.urgency === "Urgent" && (
         <p className="card urgent" style={{ fontSize: 15 }}>
-          <b>If anyone is in danger, call 911 first.</b> Follow your church's child-safety reporting policy. The app never replaces a phone call.
+          <b>If anyone is in danger, call 911 first.</b> Follow {words.safety}. The app never replaces a phone call.
         </p>
       )}
       <PhotoAttach photos={photos} onChange={setPhotos} />
@@ -99,7 +101,7 @@ function WinReview({ said, ai, aiNote, onDone }: ReviewProps & { onDone: () => v
       <SaidFooter said={said} aiNote={aiNote} />
       <ErrorNote error={post.error} />
       <button className="btn full" style={{ marginTop: 12 }} disabled={post.isPending || !text.trim()} onClick={() =>
-        post.mutate(undefined, { onSuccess: () => { toast("Win posted to the whole ministry"); onDone(); nav("/wins"); } })}>
+        post.mutate(undefined, { onSuccess: () => { toast("Win posted to the whole team"); onDone(); nav("/wins"); } })}>
         {post.isPending ? "Posting…" : "Post win"}
       </button>
     </>

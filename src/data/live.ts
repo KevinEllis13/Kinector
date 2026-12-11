@@ -5,7 +5,7 @@ import type {
   Api, AttendanceNight, Chat, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, SentText, SmsListInfo, Student,
   TextLine, TextThread, Win,
 } from "./types";
-import { SMS_LISTS } from "../lib/texting";
+import { listsFor } from "../lib/words";
 import { isStaff as isStaffRole, normalizePhone } from "../lib/format";
 
 type Row = Record<string, any>;
@@ -79,10 +79,10 @@ export function liveApi(sb: SupabaseClient): Api {
     const rows = check(await sb.rpc("claim_membership")) as Row[] | null;
     const row = rows?.[0];
     if (!row) return (me = null);
-    const church = check(await sb.from("churches").select("id, name, ministries(name)").eq("id", row.church_id).single()) as Row;
+    const church = check(await sb.from("churches").select("id, name, org_type, ministries(name)").eq("id", row.church_id).single()) as Row;
     me = {
       member: toMember(row),
-      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Ministry" },
+      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church" },
     };
     return me;
   }
@@ -105,8 +105,8 @@ export function liveApi(sb: SupabaseClient): Api {
       const m = await loadMe();
       return m ? { kind: "ok", me: m } : { kind: "not-invited" };
     },
-    async createChurch({ church, ministry, name }) {
-      check(await sb.rpc("create_church", { church_name: church, ministry_name: ministry, my_name: name }));
+    async createChurch({ church, ministry, name, type }) {
+      check(await sb.rpc("create_church", { church_name: church, ministry_name: ministry, my_name: name, kind: type }));
       const m = await loadMe();
       if (!m) throw new Error("The church was created but sign-in failed. Try again.");
       return m;
@@ -119,6 +119,16 @@ export function liveApi(sb: SupabaseClient): Api {
     async listGroups() {
       const rows = check(await sb.from("groups").select("*").eq("church_id", ctx().church.id).order("sort")) as Row[];
       return rows.map((r): Group => ({ id: r.id, name: r.name, division: r.division, isOpen: r.is_open }));
+    },
+    async saveGroup(g, gid) {
+      const c = ctx().church.id;
+      const row = { name: g.name, division: g.division, is_open: g.isOpen };
+      if (gid) check(await sb.from("groups").update(row).eq("id", gid));
+      else {
+        const min = check(await sb.from("ministries").select("id").eq("church_id", c).limit(1).single()) as Row;
+        const existing = check(await sb.from("groups").select("sort").eq("church_id", c)) as Row[];
+        check(await sb.from("groups").insert({ ...row, church_id: c, ministry_id: min.id, sort: existing.length + 1 }));
+      }
     },
     async listMembers() {
       const rows = check(await sb.from("members").select("*").eq("church_id", ctx().church.id).eq("active", true).order("name")) as Row[];
@@ -292,7 +302,7 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async smsLists() {
       const c = ctx().church.id;
-      return Promise.all(SMS_LISTS.map(async (list): Promise<SmsListInfo> => {
+      return Promise.all(listsFor(ctx().church.type).map(async (list): Promise<SmsListInfo> => {
         const rows = check(await sb.rpc("sms_audience", { c, pick: [list] })) as Row[];
         return { list, total: rows.length, ready: rows.filter((r) => r.ok).length, optedOut: rows.filter((r) => r.opted_out).length };
       }));

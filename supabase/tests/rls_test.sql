@@ -24,6 +24,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211030000_chats.sql
 \ir ../migrations/20261211040000_photos.sql
 \ir ../migrations/20261211050000_tasks_calendar_goals.sql
+\ir ../migrations/20261211060000_any_team.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -368,7 +369,11 @@ select c.id, c.church_id, public.my_member_id(c.church_id), 'Retreat forms due S
 
 -- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
-select public.create_church('Other Church', 'Youth', 'Pat') is not null as other_church_created;
+select public.create_church('Lakeside Tigers', 'Basketball', 'Pat', 'sports') is not null as other_church_created;
+do $$ begin
+  assert (select org_type from public.churches) = 'sports', 'team type saved';
+  assert (select string_agg(name, ',' order by sort) from public.groups) = 'Varsity,JV', 'sports teams get Varsity and JV';
+end $$;
 do $$ begin
   assert (select count(*) from public.churches) = 1, 'other church sees only itself';
   assert (select count(*) from public.members) = 1, 'other church sees only its members';

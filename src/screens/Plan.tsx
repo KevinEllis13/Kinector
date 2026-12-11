@@ -1,4 +1,4 @@
-// Tasks, the yearly calendar, and ministry goals.
+// Tasks, the yearly calendar, and team goals.
 import { useMemo, useState } from "react";
 import { useMe } from "../auth/AuthProvider";
 import { api, type CalEvent, type EventInput, type Goal, type Task } from "../data";
@@ -282,7 +282,7 @@ export function Goals() {
   return (
     <>
       <h1>Goals</h1>
-      <p className="sub">What the ministry is working toward this year.</p>
+      <p className="sub">What the team is working toward this year.</p>
       {goals.isLoading ? <Loading /> : (goals.data ?? []).length ? (
         <div className="card" style={{ display: "grid", gap: 16 }}>
           {goals.data!.map((g) => <GoalRow key={g.id} g={g} onEdit={staff ? () => setEdit(g) : undefined} />)}

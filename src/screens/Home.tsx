@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useMe } from "../auth/AuthProvider";
+import { useMe, useWords } from "../auth/AuthProvider";
 import { useAttendanceSince, useLastConnected, useMembers, usePackProgress, usePacks, useProblems, useWins } from "../data/hooks";
 import { addDays, dayLabel, daysSince, firstName, greeting, isOversight, isStaff, localDate, relTime, whenLabel } from "../lib/format";
 import { currentPack, missingStreak, weeklyTotals } from "../lib/week";
@@ -12,6 +12,7 @@ import { RaiseProblemSheet, ShareWinSheet } from "../voice/flows";
 import { WinCard } from "./Wins";
 import { visibleLeaders } from "./Leaders";
 import { useUnreadTexts } from "./Texts";
+import { listName, listsFor } from "../lib/words";
 import { EventCard, GoalRow, TaskRow } from "./Plan";
 import { useEvents, useGoals, useTasks } from "../data/hooks";
 
@@ -155,12 +156,15 @@ function GoalsCard() {
 
 function TextsCard() {
   const unread = useUnreadTexts();
+  const w = useWords();
+  const type = useMe().church.type;
+  const lists = listsFor(type).map((l) => listName(l, type)).join(", ");
   return (
     <Link className="card tap" style={{ marginTop: 10 }} to="/texts">
       <div className="row">
         <span style={{ color: "var(--priText)" }}><Icon name="sms" size={26} /></span>
-        <div className="grow"><div className="ttl">Text students or parents</div>
-          <div className="meta">{unread ? `${unread} new ${unread === 1 ? "reply" : "replies"}` : "MS and HS students, MS and HS parents"}</div></div>
+        <div className="grow"><div className="ttl">Text {w.people} or {w.families}</div>
+          <div className="meta">{unread ? `${unread} new ${unread === 1 ? "reply" : "replies"}` : lists}</div></div>
         {unread ? <span className="badge b-o">{unread}</span> : <Icon name="chev" size={18} />}
       </div>
     </Link>

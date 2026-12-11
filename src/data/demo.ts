@@ -1,16 +1,18 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, AttendanceNight, CalEvent, Chat, Goal, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
+  Api, AttendanceNight, CalEvent, Church, OrgType, Chat, Goal, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, Win,
 } from "./types";
 import { addDays, COLORS, localDate, nextWeekday } from "../lib/format";
-import { divisionOf, nextSendTime, SMS_LISTS } from "../lib/texting";
+import { divisionOf, nextSendTime } from "../lib/texting";
+import { listsFor } from "../lib/words";
 
 interface DemoState {
   version: number;
   meId: string | null;
   groups: Group[];
+  orgType?: OrgType;
   members: Member[];
   checkins: Checkin[];
   problems: (Problem & { replies: ProblemReply[] })[];
@@ -33,7 +35,16 @@ interface DemoState {
 
 const KEY = "kinector-demo-v5";
 const VERSION = 5;
-const CHURCH = { id: "demo-church", name: "Hope Valley Church", ministry: "Student Ministries" };
+const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
+  church: { name: "Hope Valley Church", ministry: "Student Ministries" },
+  school: { name: "Lincoln High School", ministry: "Student Life" },
+  sports: { name: "Lakeside Tigers", ministry: "Basketball" },
+  nonprofit: { name: "Eastside Food Bank", ministry: "Volunteer Team" },
+  business: { name: "Northwind Co.", ministry: "Customer Success" },
+  other: { name: "Riverside Community Choir", ministry: "Main Team" },
+};
+/** The demo can preview how the app reads for other kinds of teams (same sample people). */
+const church = (): Church => ({ id: "demo-church", ...DEMO_ORGS[state.orgType ?? "church"], type: state.orgType ?? "church" });
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
 let seq = 0;
@@ -285,14 +296,16 @@ function audience(students: Student[], groups: Group[], contacts: DemoState["con
   for (const st of students) {
     const c = contacts[st.id];
     const div = divisionOf(st.grade, groups.find((g) => g.id === st.groupId)?.division);
-    if (!c || !div) continue;
-    const add = (phone: string, list: SmsList) => {
-      if (!phone || !lists.includes(list) || seen.has(phone)) return;
+    if (!c) continue;
+    const add = (phone: string, who: "students" | "parents") => {
+      const own = div ? (`${div}_${who}` as SmsList) : null;
+      const list = own && lists.includes(own) ? own : lists.includes(`all_${who}`) ? (`all_${who}` as SmsList) : null;
+      if (!phone || !list || seen.has(phone)) return;
       seen.set(phone, { phone, list, ok: consent[phone] === "yes", optedOut: consent[phone] === "stopped" });
     };
-    add(c.studentPhone, `${div}_students`);
-    add(c.parentPhone, `${div}_parents`);
-    add(c.parent2Phone, `${div}_parents`);
+    add(c.studentPhone, "students");
+    add(c.parentPhone, "parents");
+    add(c.parent2Phone, "parents");
   }
   return [...seen.values()];
 }
@@ -342,6 +355,11 @@ const demoPhotos = new Map<string, string>();
 
 const DEMO_ROLE: Record<"staff" | "coordinator" | "leader", string> = { staff: "kev", coordinator: "sam", leader: "mar" };
 
+export function setDemoOrgType(t: OrgType) {
+  state.orgType = t;
+  save();
+}
+
 export function resetDemo() {
   localStorage.removeItem(KEY);
   state = seed();
@@ -352,7 +370,7 @@ export const demoApi: Api = {
 
   async currentUser() {
     if (!state.meId) return null;
-    return wait<Me>({ member: me(), church: CHURCH });
+    return wait<Me>({ member: me(), church: church() });
   },
   async sendCode(phone) {
     if (phone.replace(/\D/g, "").length < 10) throw new Error("Enter a 10-digit mobile number.");
@@ -365,7 +383,7 @@ export const demoApi: Api = {
   async demoSignInAs(role) {
     state.meId = DEMO_ROLE[role];
     save();
-    return wait<Me>({ member: me(), church: CHURCH });
+    return wait<Me>({ member: me(), church: church() });
   },
   async createChurch() {
     throw new Error("Starting a new church needs the real app connected. This is the demo.");
@@ -377,6 +395,13 @@ export const demoApi: Api = {
 
   async listGroups() {
     return wait(state.groups);
+  },
+  async saveGroup(g, gid) {
+    if (me().role !== "admin") throw new Error("Only the admin can change groups.");
+    const existing = gid ? state.groups.find((x) => x.id === gid) : undefined;
+    if (existing) Object.assign(existing, g);
+    else state.groups.push({ id: id("g"), ...g });
+    save();
   },
   async listMembers() {
     return wait(state.members);
@@ -544,7 +569,7 @@ export const demoApi: Api = {
   },
   async smsLists() {
     staffOnly();
-    return wait(SMS_LISTS.map((list) => {
+    return wait(listsFor(church().type).map((list) => {
       const a = audience(state.students, state.groups, state.contacts, state.consent, [list]);
       return { list, total: a.length, ready: a.filter((x) => x.ok).length, optedOut: a.filter((x) => x.optedOut).length };
     }));

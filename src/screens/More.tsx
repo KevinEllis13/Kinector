@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth, useMe } from "../auth/AuthProvider";
+import { useAuth, useMe, useWords } from "../auth/AuthProvider";
 import { api } from "../data";
 import { keys, useAction, useGroups } from "../data/hooks";
 import { formatPhone, isOversight, isStaff, ROLE_LABEL } from "../lib/format";
 import { Avatar, ErrorNote } from "../components/bits";
 import { Icon } from "../components/Icon";
+import { Cap } from "../lib/words";
 import { useToast } from "../components/Toast";
-import { resetDemo } from "../data/demo";
+import { resetDemo, setDemoOrgType } from "../data/demo";
+import type { OrgType } from "../data";
+import { ORG_TYPES, WORDS } from "../lib/words";
 
 export function More() {
+  const words = useWords();
   const { member, church } = useMe();
   const { signOut } = useAuth();
   return (
@@ -18,21 +22,23 @@ export function More() {
       <div className="more">
         <Link to="/week"><Icon name="book" />Weekly pack<span>{isOversight(member.role) ? "Write and send" : "Guide, video, content"}</span></Link>
         <Link to="/attendance"><Icon name="roll" />Attendance<span>{isOversight(member.role) ? "Trends and missing" : "Check off your group"}</span></Link>
-        {isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>Students and parents</span></Link>}
+        {isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>{Cap(words.people)} and {words.families}</span></Link>}
         {!isStaff(member.role) && (member.role === "coordinator" || member.canSeeContacts) &&
-          <Link to="/families"><Icon name="phone" />Family numbers<span>{member.role === "coordinator" ? "Your group's parents" : "Your students' parents"}</span></Link>}
+          <Link to="/families"><Icon name="phone" />Family numbers<span>{member.role === "coordinator" ? `Your group's ${words.families}` : `Your ${words.people}' ${words.families}`}</span></Link>}
         <Link to="/tasks"><Icon name="task" />Tasks<span>{isOversight(member.role) ? "Assign and check off" : "Your to-dos"}</span></Link>
         <Link to="/calendar"><Icon name="cal" />Calendar<span>Events and RSVPs</span></Link>
         <Link to="/goals"><Icon name="goal" />Goals<span>Progress this year</span></Link>
         <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>
+        {member.role === "admin" && <Link to="/groups"><Icon name="people" />Groups<span>Name your team's groups</span></Link>}
         <Link to="/profile"><Icon name="user" />My profile<span>Name, availability</span></Link>
       </div>
-      <h2>Your church</h2>
+      <h2>Your {words.org}</h2>
       <div className="card" style={{ fontSize: 15 }}>
         <b>{church.name}</b> · {church.ministry}<br />
-        <span className="meta">Each church has its own private account. Nobody outside it can see anything here.</span>
+        <span className="meta">Each team has its own private account. Nobody outside it can see anything here.</span>
       </div>
       <button className="btn line full" onClick={signOut}>Sign out</button>
+      {api.mode === "demo" && <DemoTypePicker />}
       {api.mode === "demo" && (
         <button className="btn ghost full" style={{ marginTop: 8 }} onClick={async () => { resetDemo(); await signOut(); }}>
           Reset the demo's sample data
@@ -40,6 +46,19 @@ export function More() {
       )}
       <p className="note center" style={{ marginTop: 16 }}>Kinector · signed in as {member.name} ({ROLE_LABEL[member.role]})</p>
     </>
+  );
+}
+
+/** Demo only: see how the app reads for a sports team, school, nonprofit… */
+function DemoTypePicker() {
+  const { church } = useMe();
+  return (
+    <div className="field" style={{ marginTop: 16 }}>
+      <label htmlFor="demo-type">Demo: preview as a different kind of team</label>
+      <select id="demo-type" value={church.type} onChange={(e) => { setDemoOrgType(e.target.value as OrgType); window.location.reload(); }}>
+        {ORG_TYPES.map((t) => <option key={t} value={t}>{WORDS[t].typeLabel}</option>)}
+      </select>
+    </div>
   );
 }
 

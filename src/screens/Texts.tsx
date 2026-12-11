@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useMe } from "../auth/AuthProvider";
+import { useMe, useWords } from "../auth/AuthProvider";
 import { api, type Consent, type Contact, type SmsList } from "../data";
 import {
   textKeys, useAction, useConsents, useContacts, usePhoneBook, useSentTexts, useSmsLists, useTextingReady, useTextThread, useTextThreads,
 } from "../data/hooks";
 import { formatPhone, isStaff, normalizePhone, relTime, whenLabel } from "../lib/format";
-import { groupTextBody, inQuietHours, LIST_NAME, parseContacts, segments, SMS_LISTS } from "../lib/texting";
+import { groupTextBody, inQuietHours, parseContacts, segments } from "../lib/texting";
+import { listName, listsFor } from "../lib/words";
 import { BackButton, ErrorNote, Loading, MicButton } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
@@ -18,7 +19,7 @@ import { SayItSheet } from "../voice/flows";
 
 function StaffOnly({ children }: { children: React.ReactNode }) {
   const { member } = useMe();
-  if (!isStaff(member.role)) return <><h1>Group texts</h1><p className="sub">Only staff can text students and parents.</p></>;
+  if (!isStaff(member.role)) return <><h1>Group texts</h1><p className="sub">Only staff can send group texts.</p></>;
   return <>{children}</>;
 }
 
@@ -32,12 +33,14 @@ export function Texts() {
 
 function TextsInner() {
   const { church } = useMe();
+  const w = useWords();
   const toast = useToast();
   const ready = useTextingReady();
+  const LISTS = listsFor(church.type);
   const lists = useSmsLists();
   const sent = useSentTexts();
   const threads = useTextThreads();
-  const [to, setTo] = useState<SmsList[]>(["hs_parents"]);
+  const [to, setTo] = useState<SmsList[]>(() => [listsFor(church.type).find((l) => l.endsWith("parents"))!]);
   const [text, setText] = useState("");
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
@@ -71,28 +74,28 @@ function TextsInner() {
   return (
     <>
       <h1>Group texts</h1>
-      <p className="sub">Text students and parents. They don't need the app.</p>
+      <p className="sub">Text {w.people} and {w.families}. They don't need the app.</p>
       {ready.data && !ready.data.ready && (
         <div className="card urgent"><div className="ttl">Texting isn't connected yet</div>
-          <div className="meta">Your church needs a texting number from Twilio. The setup steps are in the app's instructions (README). You can still add families now.</div></div>
+          <div className="meta">Your {w.org} needs a texting number from Twilio. The setup steps are in the app's instructions (README). You can still add families now.</div></div>
       )}
       <div className="tiles">
         <Link className="tile" to="/texts/replies"><span>Replies</span><b>{threads.data?.length ?? "–"}</b>
           <em style={{ color: unread ? "var(--red)" : undefined }} className={unread ? "" : "meta"}>{unread ? `${unread} unread` : "All read"}</em></Link>
         <Link className="tile" to="/texts/families"><span>Families</span><b>{(lists.data ?? []).filter((l) => l.list.endsWith("parents")).reduce((a, l) => a + l.total, 0) || "–"}</b>
-          <em className="meta">parent numbers</em></Link>
+          <em className="meta">{w.families} numbers</em></Link>
       </div>
 
       <h2>Send to</h2>
       {lists.isLoading ? <Loading /> : (
         <div className="list">
-          {SMS_LISTS.map((id) => {
+          {LISTS.map((id) => {
             const l = lists.data?.find((x) => x.list === id);
             const on = to.includes(id);
             return (
               <button key={id} className="li" aria-pressed={on} onClick={() => { setConfirm(false); setTo(on ? to.filter((x) => x !== id) : [...to, id]); }}>
                 <span className={`check ${on ? "on" : ""}`}>{on && <Icon name="check" />}</span>
-                <div className="grow"><div className="ttl">{LIST_NAME[id]}</div>
+                <div className="grow"><div className="ttl">{listName(id, church.type)}</div>
                   <div className="meta">{l ? `${l.ready} can get texts · ${l.total - l.ready - l.optedOut} need permission${l.optedOut ? ` · ${l.optedOut} said stop` : ""}` : ""}</div></div>
               </button>
             );
@@ -143,7 +146,7 @@ function TextsInner() {
       <h2>Sent</h2>
       {sent.isLoading ? <Loading /> : (sent.data ?? []).length ? sent.data!.map((m) => (
         <div className="card" key={m.id}>
-          <div className="row"><div className="grow ttl" style={{ fontSize: 15 }}>{m.lists.map((l) => LIST_NAME[l]).join(" + ")}</div>
+          <div className="row"><div className="grow ttl" style={{ fontSize: 15 }}>{m.lists.map((l) => listName(l, church.type)).join(" + ")}</div>
             <span className="meta">{whenLabel(m.sendAt)}</span></div>
           <p style={{ margin: "6px 0" }}>{m.body}</p>
           <div className="row">
@@ -154,7 +157,7 @@ function TextsInner() {
         </div>
       )) : <p className="sub">Nothing sent yet.</p>}
 
-      {voice && <SayItSheet title="Say the text" hint="Say what you want students or parents to know." onClose={() => setVoice(false)}
+      {voice && <SayItSheet title="Say the text" hint={`Say what you want ${w.people} or ${w.families} to know.`} onClose={() => setVoice(false)}
         onUse={(t) => { setText(t); setConfirm(false); }} />}
     </>
   );
@@ -173,7 +176,7 @@ function RepliesInner() {
     <>
       <BackButton to="/texts" />
       <h1>Replies</h1>
-      <p className="sub">When a student or parent texts back, it shows up here.</p>
+      <p className="sub">When someone texts back, it shows up here.</p>
       {threads.isLoading ? <Loading /> : (threads.data ?? []).length ? (
         <div className="list">
           {threads.data!.map((t) => {
@@ -200,6 +203,7 @@ export function TextThreadView() {
 }
 
 function ThreadInner() {
+  const words = useWords();
   const { phone = "" } = useParams();
   const thread = useTextThread(phone);
   const consents = useConsents();
@@ -224,7 +228,7 @@ function ThreadInner() {
       <p className="sub">{who ? `${who.about} · ` : ""}{formatPhone(phone.slice(-10))} · <ConsentBadge c={consent} /></p>
       {thread.isLoading ? <Loading /> : (thread.data ?? []).map((l) => (
         <div key={l.id} className={`msg ${l.fromThem ? "" : "me"}`}>
-          <div className="bub"><div className="who">{l.fromThem ? (who?.name.split(" ")[0] ?? "Them") : "Church"} · {relTime(l.at)}{!l.fromThem && l.status === "failed" ? " · didn't send" : ""}</div>{l.body}</div>
+          <div className="bub"><div className="who">{l.fromThem ? (who?.name.split(" ")[0] ?? "Them") : "You"} · {relTime(l.at)}{!l.fromThem && l.status === "failed" ? " · didn't send" : ""}</div>{l.body}</div>
         </div>
       ))}
       <ErrorNote error={thread.error ?? reply.error} />
@@ -240,7 +244,7 @@ function ThreadInner() {
           <MicButton small label="Say your reply" onClick={() => setVoice(true)} />
         </form>
       )}
-      <p className="note">They get this as a normal text from the church's number.</p>
+      <p className="note">They get this as a normal text from your {words.org}'s number.</p>
       {voice && <SayItSheet title="Say your reply" hint={`Say what you want to text ${who?.name.split(" ")[0] ?? "them"}.`} onClose={() => setVoice(false)}
         onUse={(t) => reply.mutate(t, { onSuccess: () => toast("Text sent") })} />}
     </>
@@ -267,6 +271,7 @@ export function Families() {
 
 function FamiliesInner({ staff }: { staff: boolean }) {
   const { member } = useMe();
+  const words = useWords();
   const contacts = useContacts();
   const consents = useConsents();
   const [q, setQ] = useState("");
@@ -282,12 +287,12 @@ function FamiliesInner({ staff }: { staff: boolean }) {
     <>
       <BackButton to={staff ? "/texts" : "/more"} />
       <h1>{staff ? "Families" : "Family phone numbers"}</h1>
-      <p className="sub">{staff ? "Students' and parents' phone numbers. Coordinators see their own group's families; leaders only if you approve them on their profile."
-        : member.role === "coordinator" ? "Families in your group. Please keep these private." : "Your students' families. Staff approved you to see these. Please keep them private."}</p>
+      <p className="sub">{staff ? `Phone numbers for your ${words.people} and their ${words.families}. Coordinators see their own group's; leaders only if you approve them on their profile.`
+        : member.role === "coordinator" ? "Numbers for your group. Please keep these private." : `Your ${words.people}' numbers. Staff approved you to see these. Please keep them private.`}</p>
       {staff && <div className="btns" style={{ marginBottom: 12 }}>
         <button className="btn" onClick={() => setImporting(true)}><Icon name="plus" size={18} /> Add many at once</button>
       </div>}
-      <div className="field"><label htmlFor="fam-q">Find a student or parent</label>
+      <div className="field"><label htmlFor="fam-q">Find someone</label>
         <input id="fam-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name" /></div>
       {contacts.isLoading ? <Loading /> : (
         <div className="list">
@@ -370,7 +375,7 @@ function EditFamily({ contact, consents, onClose }: { contact: Contact; consents
         {p.length >= 11 && (stopped
           ? <p className="note" style={{ marginTop: -6 }}>This number texted STOP. Only they can turn texts back on, by texting START.</p>
           : <label className="row" style={{ marginTop: -6, marginBottom: 12, fontSize: 15 }}>
-              <input type="checkbox" checked={!!ok[p]} onChange={(e) => setOk({ ...ok, [p]: e.target.checked })} /> Has said yes to texts from the church
+              <input type="checkbox" checked={!!ok[p]} onChange={(e) => setOk({ ...ok, [p]: e.target.checked })} /> Has said yes to getting texts
             </label>)}
       </>
     );
@@ -418,7 +423,7 @@ function ImportSheet({ onClose }: { onClose: () => void }) {
       )}
       <label className="row" style={{ fontSize: 15, marginBottom: 12, alignItems: "flex-start" }}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 4 }} />
-        <span>These families said yes to getting texts from the church (for example, on a sign-up or permission form).</span>
+        <span>These people said yes to getting texts from us (for example, on a sign-up or permission form).</span>
       </label>
       <p className="note">Students already on the roster are matched by name and their numbers are filled in. Anyone who texted STOP stays opted out.</p>
       <ErrorNote error={run.error} />

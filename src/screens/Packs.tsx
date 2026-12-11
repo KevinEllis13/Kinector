@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMe } from "../auth/AuthProvider";
+import { useMe, useWords } from "../auth/AuthProvider";
 import { api, type Pack, type PackInput } from "../data";
 import { packKeys, useAction, useGroups, useMembers, usePackProgress, usePacks } from "../data/hooks";
 import { addDays, dayLabel, isOversight, localDate, nextWeekday, whenLabel } from "../lib/format";
@@ -172,6 +172,7 @@ function toLocalInput(iso: string): string {
 }
 
 export function PackEditor() {
+  const words = useWords();
   const { id } = useParams();
   const [search] = useSearchParams();
   const from = search.get("from");
@@ -223,7 +224,7 @@ export function PackEditor() {
           <div className="field" style={{ width: 90 }}><label htmlFor="pk-week">Week</label><input id="pk-week" inputMode="numeric" value={f.week ?? ""} onChange={(e) => set("week")(e.target.value ? Number(e.target.value.replace(/\D/g, "")) || null : null)} /></div>
         </div>
         <div className="field"><label htmlFor="pk-title">Topic</label><input id="pk-title" required value={f.title} onChange={(e) => set("title")(e.target.value)} placeholder="The gift of joy" /></div>
-        <div className="field"><label htmlFor="pk-scr">Scripture</label><input id="pk-scr" value={f.scripture} onChange={(e) => set("scripture")(e.target.value)} placeholder="Luke 2:8–11" /></div>
+        <div className="field"><label htmlFor="pk-scr">{words.quoteLabel}</label><input id="pk-scr" value={f.scripture} onChange={(e) => set("scripture")(e.target.value)} placeholder={words.quoteExample} /></div>
         <div className="field"><label htmlFor="pk-open">Open with</label><textarea id="pk-open" value={f.opener} onChange={(e) => set("opener")(e.target.value)} placeholder="An easy opening question" /></div>
         <div className="field"><label htmlFor="pk-q">Discussion questions (one per line)</label>
           <textarea id="pk-q" style={{ minHeight: 120 }} value={f.questions.join("\n")} onChange={(e) => set("questions")(e.target.value.split("\n"))} /></div>

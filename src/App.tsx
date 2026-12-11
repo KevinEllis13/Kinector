@@ -10,6 +10,7 @@ import { SignIn } from "./screens/SignIn";
 import { Wins } from "./screens/Wins";
 import { PackEditor, PackView, Week } from "./screens/Packs";
 import { Attendance } from "./screens/Attendance";
+import { Groups } from "./screens/Groups";
 import { Calendar, Goals, Tasks } from "./screens/Plan";
 import { ChatView, Chats } from "./screens/Chats";
 import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
@@ -43,6 +44,7 @@ export function App() {
           <Route path="tasks" element={<Tasks />} />
           <Route path="calendar" element={<Calendar />} />
           <Route path="goals" element={<Goals />} />
+          <Route path="groups" element={<Groups />} />
           <Route path="more" element={<More />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
