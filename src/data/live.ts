@@ -58,8 +58,11 @@ const toSent = (r: Row): SentText => ({
 async function fnError(error: unknown): Promise<Error> {
   const res = (error as { context?: Response })?.context;
   if (res && typeof res.json === "function") {
-    const body = await res.json().catch(() => null);
-    if (body?.error) return new Error(body.error);
+    const body = await res.clone().json().catch(() => null);
+    if (body?.error) return new Error(String(body.error));
+    if (body?.message) return new Error(`${body.message} (${res.status})`);
+    if (res.status === 404) return new Error("That part of the server isn't set up yet (function not deployed).");
+    if (res.status === 401) return new Error("The server didn't accept your sign-in. Turn off \"Verify JWT\" for this function in Supabase.");
   }
   return error instanceof Error ? error : new Error("Something went wrong. Try again.");
 }

@@ -56,14 +56,17 @@ type Keys = { public_key: string; private_jwk: JsonWebKey };
 
 /** The VAPID signing keys, made once. */
 async function keys(db: SupabaseClient): Promise<Keys> {
-  const { data } = await db.from("push_keys").select("public_key, private_jwk").eq("id", 1).maybeSingle();
+  const { data, error } = await db.from("push_keys").select("public_key, private_jwk").eq("id", 1).maybeSingle();
+  if (error) throw new Error(`Notifications aren't set up in the database yet (run update-3.sql): ${error.message}`);
   if (data) return data as Keys;
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   const public_key = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const private_jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-  await db.from("push_keys").upsert({ id: 1, public_key, private_jwk }, { onConflict: "id", ignoreDuplicates: true });
-  const { data: saved } = await db.from("push_keys").select("public_key, private_jwk").eq("id", 1).single();
+  const { error: saveErr } = await db.from("push_keys").upsert({ id: 1, public_key, private_jwk }, { onConflict: "id", ignoreDuplicates: true });
+  if (saveErr) throw new Error(`Couldn't save the notification keys: ${saveErr.message}`);
+  const { data: saved, error: readErr } = await db.from("push_keys").select("public_key, private_jwk").eq("id", 1).single();
+  if (readErr) throw new Error(`Couldn't read the notification keys: ${readErr.message}`);
   return saved as Keys; // if two calls raced, both use whichever was saved first
 }
 
