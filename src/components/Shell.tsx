@@ -13,7 +13,7 @@ export function Shell() {
 
   const tabs: [string, IconName, string, number?][] = isOversight(member.role)
     ? [["/", "home", "Home"], ["/leaders", "people", "Leaders"], ["/problems", "alert", "Problems", open], ["/wins", "star", "Wins"], ["/more", "grid", "More"]]
-    : [["/", "home", "Home"], ["/problems", "alert", "Problems"], ["/wins", "star", "Wins"], ["/more", "grid", "More"]];
+    : [["/", "home", "Home"], ["/week", "book", "This week"], ["/problems", "alert", "Problems"], ["/wins", "star", "Wins"], ["/more", "grid", "More"]];
 
   return (
     <>

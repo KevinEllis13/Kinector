@@ -1,9 +1,9 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, Checkin, Group, Me, Member, Problem, ProblemDetail, ProblemReply, Role, Win,
+  Api, AttendanceNight, Checkin, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, Student, Win,
 } from "./types";
-import { COLORS } from "../lib/format";
+import { addDays, COLORS, localDate, nextWeekday } from "../lib/format";
 
 interface DemoState {
   version: number;
@@ -13,9 +13,14 @@ interface DemoState {
   checkins: Checkin[];
   problems: (Problem & { replies: ProblemReply[] })[];
   wins: (Omit<Win, "cheers" | "cheeredByMe"> & { cheers: string[]; extra: number })[];
+  packs: (PackInput & { id: string })[];
+  progress: { packId: string; memberId: string; opened: boolean; watched: boolean; read: boolean }[];
+  students: Student[];
+  attendance: AttendanceNight[];
 }
 
-const KEY = "kinector-demo-v1";
+const KEY = "kinector-demo-v2";
+const VERSION = 2;
 const CHURCH = { id: "demo-church", name: "Hope Valley Church", ministry: "Student Ministries" };
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
@@ -88,7 +93,71 @@ function seed(): DemoState {
     { id: id("w"), byMemberId: "der", createdAt: ago(3), body: "One of my seniors got into his dream school and texted our group first to pray with him. 🙌", cheers: [], extra: 15 },
   ];
 
-  return { version: 1, meId: null, groups, members, checkins, problems, wins };
+  // ---- Weekly packs: this week's (sent), next week's (scheduled), last week's
+  const today = localDate();
+  const thisWed = nextWeekday(3);
+  const basePack = { series: "Unwrapped", audience: [] as string[], files: [] as { name: string; url: string }[] };
+  const packs: DemoState["packs"] = [
+    { ...basePack, id: "pk-2", week: 2, title: "The gift of hope", scripture: "Romans 15:13", forDate: addDays(thisWed, -7),
+      sendAt: new Date(addDays(thisWed, -10) + "T16:00:00").toISOString(), opener: "What are you hoping for this Christmas?",
+      questions: ["What's the difference between wishing and hoping?", "Where do you need hope right now?"],
+      activity: "Write one hope on a paper star and hang it on the wall.", closing: "Pray for one person in the group by name.",
+      videoTitle: "Listening well", videoUrl: "https://www.youtube.com/results?search_query=youth+small+group+leader+training" },
+    { ...basePack, id: "pk-3", week: 3, title: "The gift of peace", scripture: "John 14:27", forDate: thisWed,
+      sendAt: new Date(Date.now() - 864e5).toISOString(),
+      opener: "What is one thing that stresses you out the most in December?",
+      questions: [
+        "Jesus says his peace is different from the world's. What does the world say peace is?",
+        "Where do you most need peace right now: school, home, friends, or something else?",
+        "What is one thing that could help you give your worries to God this week?",
+      ],
+      activity: "Pass out sticky notes. Each student writes one worry, folds it, and puts it in the box at the front as a picture of handing it to God.",
+      closing: "Challenge: read John 14 once before next Wednesday. Close in prayer for each person by name.",
+      videoTitle: "Leading through hard questions", videoUrl: "https://www.youtube.com/results?search_query=leading+students+through+hard+questions",
+      files: [{ name: "Message slides", url: "https://example.org/slides" }, { name: "Sticky note activity sheet", url: "https://example.org/activity" }] },
+    { ...basePack, id: "pk-4", week: 4, title: "The gift of joy", scripture: "Luke 2:8–11", forDate: addDays(thisWed, 7),
+      sendAt: new Date(addDays(thisWed, 4) + "T16:00:00").toISOString(), opener: "What's the best gift you got this Christmas?",
+      questions: ["Why do you think the angels brought the news to shepherds first?", "What steals your joy most often?"],
+      activity: "", closing: "Pray for joy that doesn't depend on circumstances.", videoTitle: "Joy when life is hard", videoUrl: "" },
+  ];
+  const progress: DemoState["progress"] = [
+    ...["mar", "tyl", "der", "jas", "han", "oli"].map((m) => ({ packId: "pk-2", memberId: m, opened: true, watched: m !== "oli", read: true })),
+    { packId: "pk-3", memberId: "jas", opened: true, watched: true, read: true },
+    { packId: "pk-3", memberId: "der", opened: true, watched: true, read: false },
+    { packId: "pk-3", memberId: "han", opened: true, watched: false, read: false },
+  ];
+
+  // ---- Students and 12 weeks of Wednesday attendance
+  const roster: Record<string, [string, string][]> = {
+    mar: [["Jake Morris", "9"], ["Ethan Cole", "9"], ["Noah Patel", "9"], ["Caleb Jones", "9"], ["Owen Hart", "9"], ["Isaiah Price", "9"], ["Luke Bennett", "9"], ["Mateo Silva", "9"]],
+    tyl: [["Ryan Ortiz", "11"], ["Ben Walker", "11"], ["Chris Young", "11"], ["Gabe Turner", "11"], ["Sam Lopez", "11"], ["Drew Hall", "11"], ["Eli Ward", "11"]],
+    der: [["Josh King", "12"], ["Tyler Reed", "12"], ["Marcus Lee", "12"], ["Aiden Scott", "12"], ["Liam Price", "12"], ["Nate Green", "12"]],
+    jas: [["Mia Torres", "10"], ["Chloe Adams", "10"], ["Emma Lewis", "10"], ["Sofia Rivera", "10"], ["Lily Baker", "10"], ["Grace Hill", "10"], ["Zoe Carter", "10"]],
+    han: [["Ella Brooks", "9"], ["Avery Kim", "9"], ["Harper Wood", "9"], ["Nora Ellis", "9"], ["Ruby Fox", "9"], ["Ivy Stone", "9"]],
+    oli: [["Ava Thompson", "11"], ["Maya Patel", "12"], ["Leah Morgan", "11"], ["Claire Hayes", "12"], ["Julia Ross", "11"], ["Kate Bell", "12"], ["Anna West", "11"]],
+  };
+  const students: Student[] = [];
+  for (const [leader, kids] of Object.entries(roster)) {
+    const g = members.find((x) => x.id === leader)!.groupId;
+    kids.forEach(([name, grade], i) => students.push({ id: `st-${leader}-${i}`, name, grade, leaderMemberId: leader, groupId: g }));
+  }
+  const missing = new Set(["Isaiah Price", "Ava Thompson"]);
+  let r = 7;
+  const rand = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  const lastWed = thisWed === today ? addDays(today, -7) : addDays(thisWed, -7);
+  const attendance: AttendanceNight[] = [];
+  for (let w = 11; w >= 0; w--) {
+    const date = addDays(lastWed, -7 * w);
+    if (w === 2) continue; // a skipped week (holiday)
+    for (const leader of Object.keys(roster)) {
+      const kids = students.filter((st) => st.leaderMemberId === leader);
+      const chance = 0.62 + (11 - w) * 0.02;
+      const present = kids.filter((k) => (missing.has(k.name) && w < 5 ? false : rand() < chance)).map((k) => k.id);
+      attendance.push({ leaderMemberId: leader, date, present, guests: rand() < 0.4 ? 1 + Math.floor(rand() * 2) : 0 });
+    }
+  }
+
+  return { version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance };
 }
 
 function load(): DemoState {
@@ -96,7 +165,7 @@ function load(): DemoState {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as DemoState;
-      if (s.version === 1) return s;
+      if (s.version === VERSION) return s;
     }
   } catch {
     /* fall through to a fresh seed */
@@ -261,6 +330,64 @@ export const demoApi: Api = {
     const mid = me().id;
     if (!w) return;
     w.cheers = w.cheers.includes(mid) ? w.cheers.filter((x) => x !== mid) : [...w.cheers, mid];
+    save();
+  },
+
+  async listPacks() {
+    const viewer = me();
+    const now = new Date().toISOString();
+    const list = state.packs
+      .filter((p) => isOversight(viewer.role) || (p.sendAt <= now && (!p.audience.length || (viewer.groupId !== null && p.audience.includes(viewer.groupId)))))
+      .map((p): Pack => {
+        const pr = state.progress.find((x) => x.packId === p.id && x.memberId === viewer.id);
+        return { ...p, mine: { opened: !!pr?.opened, watched: !!pr?.watched, read: !!pr?.read } };
+      })
+      .sort((a, b) => b.forDate.localeCompare(a.forDate));
+    return wait(list);
+  },
+  async savePack(input, pid) {
+    if (!isOversight(me().role)) throw new Error("Only staff and coordinators write packs.");
+    let p = pid ? state.packs.find((x) => x.id === pid) : undefined;
+    if (p) Object.assign(p, input);
+    else state.packs.push((p = { ...input, id: id("pk") }));
+    save();
+    return wait<Pack>({ ...p, mine: { opened: false, watched: false, read: false } });
+  },
+  async packProgress(packId) {
+    if (!isOversight(me().role)) return [];
+    return wait(state.progress.filter((x) => x.packId === packId).map(({ packId: _p, ...rest }) => rest));
+  },
+  async markPack(packId, step) {
+    const mid = me().id;
+    let pr = state.progress.find((x) => x.packId === packId && x.memberId === mid);
+    if (!pr) state.progress.push((pr = { packId, memberId: mid, opened: false, watched: false, read: false }));
+    pr.opened = true;
+    pr[step] = true;
+    save();
+  },
+
+  async listStudents() {
+    const viewer = me();
+    return wait(state.students.filter((st) => isOversight(viewer.role) || st.leaderMemberId === viewer.id).sort((a, b) => a.name.localeCompare(b.name)));
+  },
+  async addStudent(input) {
+    const viewer = me();
+    if (!isOversight(viewer.role)) throw new Error("Ask your coordinator to add students to the roster.");
+    const leader = state.members.find((x) => x.id === input.leaderMemberId);
+    const st: Student = { id: id("st"), name: input.name, grade: input.grade, leaderMemberId: input.leaderMemberId, groupId: leader?.groupId ?? null };
+    state.students.push(st);
+    save();
+    return wait(st);
+  },
+  async attendanceSince(date) {
+    const viewer = me();
+    return wait(state.attendance.filter((a) => a.date >= date && (isOversight(viewer.role) || a.leaderMemberId === viewer.id)));
+  },
+  async saveAttendance(night) {
+    const viewer = me();
+    if (!isOversight(viewer.role) && night.leaderMemberId !== viewer.id) throw new Error("You can take attendance for your own group.");
+    state.attendance = state.attendance.filter((a) => !(a.leaderMemberId === night.leaderMemberId && a.date === night.date));
+    state.attendance.push(night);
     save();
   },
 

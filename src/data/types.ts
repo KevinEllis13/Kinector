@@ -103,6 +103,54 @@ export interface ProfileUpdate {
   availability?: string;
 }
 
+export interface PackFile {
+  name: string;
+  url: string;
+}
+
+export interface Pack {
+  id: string;
+  series: string;
+  week: number | null;
+  title: string;
+  scripture: string;
+  opener: string;
+  questions: string[];
+  activity: string;
+  closing: string;
+  videoTitle: string;
+  videoUrl: string;
+  files: PackFile[];
+  forDate: string; // YYYY-MM-DD, the night they lead it
+  sendAt: string; // ISO; leaders see it from then
+  audience: string[]; // group ids; empty = all leaders
+  mine: { opened: boolean; watched: boolean; read: boolean };
+}
+
+export type PackInput = Omit<Pack, "id" | "mine">;
+
+export interface PackProgress {
+  memberId: string;
+  opened: boolean;
+  watched: boolean;
+  read: boolean;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  grade: string;
+  leaderMemberId: string | null;
+  groupId: string | null;
+}
+
+export interface AttendanceNight {
+  leaderMemberId: string;
+  date: string; // YYYY-MM-DD
+  present: string[]; // student ids
+  guests: number;
+}
+
 export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply";
 
 export interface AiContext {
@@ -149,6 +197,18 @@ export interface Api {
   listWins(): Promise<Win[]>;
   postWin(body: string): Promise<void>;
   toggleCheer(winId: string): Promise<void>;
+
+  // Weekly packs
+  listPacks(): Promise<Pack[]>;
+  savePack(input: PackInput, id?: string): Promise<Pack>;
+  packProgress(packId: string): Promise<PackProgress[]>;
+  markPack(packId: string, step: "opened" | "watched" | "read"): Promise<void>;
+
+  // Attendance
+  listStudents(): Promise<Student[]>; // only the ones you may see
+  addStudent(input: { name: string; grade: string; leaderMemberId: string | null }): Promise<Student>;
+  attendanceSince(date: string): Promise<AttendanceNight[]>;
+  saveAttendance(night: AttendanceNight): Promise<void>;
 
   // AI
   summarize(kind: VoiceKind, text: string, context?: AiContext): Promise<Record<string, unknown> | null>;

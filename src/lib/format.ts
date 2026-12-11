@@ -68,3 +68,32 @@ export function greeting(now = new Date()): string {
 export function sortByName<T extends Pick<Member, "name">>(list: T[]): T[] {
   return [...list].sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Today's date on this device as YYYY-MM-DD (never UTC). */
+export function localDate(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function addDays(date: string, days: number): string {
+  const d = new Date(date + "T12:00:00");
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+
+/** "Wed, Dec 16" */
+export function dayLabel(date: string): string {
+  return new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** "Sun, Dec 13 at 4:00 PM" */
+export function whenLabel(iso: string): string {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+}
+
+/** The next given weekday (0 = Sunday) on or after a date. */
+export function nextWeekday(day: number, from = new Date()): string {
+  const d = new Date(from);
+  d.setDate(d.getDate() + ((day - d.getDay() + 7) % 7));
+  return localDate(d);
+}

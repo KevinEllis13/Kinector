@@ -13,6 +13,7 @@ do $$ begin
 end $$;
 
 \ir ../migrations/20261211000000_foundation.sql
+\ir ../migrations/20261211010000_packs_attendance.sql
 
 grant usage on schema public, auth to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
@@ -136,6 +137,66 @@ insert into public.wins (church_id, by_member_id, body) select church_id, id, 'E
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 do $$ begin assert (select count(*) from public.wins) = 1, 'wins visible to whole church'; end $$;
 
+
+-- ---- Weekly packs ---------------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.packs (church_id, title, for_date, send_at, audience, created_by)
+select c.id, 'Sent to HS Boys', current_date + 3, now() - interval '1 hour', array[g.id], public.my_member_id(c.id)
+  from public.churches c join public.groups g on g.church_id = c.id and g.name = 'HS Boys' where c.name = 'Hope Valley Church';
+insert into public.packs (church_id, title, for_date, send_at, created_by)
+select id, 'Not sent yet', current_date + 10, now() + interval '3 days', public.my_member_id(id) from public.churches where name = 'Hope Valley Church';
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus, HS Boys
+do $$ begin assert (select count(*) from public.packs) = 1, 'leader sees only sent packs for their group'; end $$;
+insert into public.pack_progress (pack_id, member_id, church_id, opened_at)
+select p.id, public.my_member_id(p.church_id), p.church_id, now() from public.packs p;
+do $$ begin
+  begin
+    insert into public.packs (church_id, title, for_date, created_by)
+    select church_id, 'leader pack', current_date, id from public.members where name = 'Marcus';
+    assert false, 'leader created a pack';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); -- Hannah, HS Girls
+do $$ begin assert (select count(*) from public.packs) = 0, 'HS Girls leader must not see HS Boys pack'; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- Sam sees all packs and progress
+do $$ begin
+  assert (select count(*) from public.packs) = 2, 'coordinator sees all packs';
+  assert (select count(*) from public.pack_progress) = 1, 'coordinator sees who opened';
+end $$;
+
+-- ---- Attendance -----------------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.students (church_id, leader_member_id, name)
+select church_id, id, s from public.members, unnest(array['Jake', 'Noah', 'Isaiah']) s where name = 'Marcus';
+insert into public.students (church_id, leader_member_id, name)
+select church_id, id, 'Ava' from public.members where name = 'Hannah';
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus takes attendance
+do $$ begin assert (select count(*) from public.students) = 3, 'leader sees only their roster'; end $$;
+select public.save_attendance((select id from public.members where name = 'Marcus'), current_date,
+  array(select id from public.students where name in ('Jake', 'Noah')), 2) is not null as saved;
+select public.save_attendance((select id from public.members where name = 'Marcus'), current_date,
+  array(select id from public.students where name = 'Jake'), 1) is not null as resaved;
+do $$ begin
+  assert (select count(*) from public.attendance_marks) = 1, 'saving again replaces the marks';
+  assert (select guests from public.attendance) = 1, 'guests updated';
+end $$;
+do $$ begin
+  begin
+    perform public.save_attendance((select id from public.members where name = 'Hannah'), current_date, '{}', 0);
+    assert false, 'leader took attendance for another group';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); -- Hannah cannot see Marcus's attendance
+do $$ begin assert (select count(*) from public.attendance) = 0 and (select count(*) from public.attendance_marks) = 0, 'attendance is per group'; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin assert (select count(*) from public.attendance) = 1, 'staff see all attendance'; end $$;
+
 -- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Other Church', 'Youth', 'Pat') is not null as other_church_created;
@@ -145,6 +206,8 @@ do $$ begin
   assert (select count(*) from public.problems) = 0, 'other church sees no problems';
   assert (select count(*) from public.wins) = 0, 'other church sees no wins';
   assert (select count(*) from public.checkins) = 0, 'other church sees no notes';
+  assert (select count(*) from public.packs) = 0, 'other church sees no packs';
+  assert (select count(*) from public.students) = 0, 'other church sees no students';
 end $$;
 
 -- Someone with no invite claims nothing

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth, useMe } from "../auth/AuthProvider";
 import { api } from "../data";
 import { keys, useAction, useGroups } from "../data/hooks";
@@ -9,8 +10,6 @@ import { useToast } from "../components/Toast";
 import { resetDemo } from "../data/demo";
 
 const COMING: [IconName, string, string][] = [
-  ["book", "Weekly pack", "Guide, video and content, sent ahead"],
-  ["roll", "Attendance", "Check off your group by voice"],
   ["chat", "Chats", "All-ministry and group chats"],
   ["task", "Tasks", "Assign and check off"],
   ["cal", "Calendar", "Events and RSVPs"],
@@ -24,6 +23,12 @@ export function More() {
   return (
     <>
       <h1>More</h1>
+      <div className="more">
+        <Link to="/week"><Icon name="book" />Weekly pack<span>{isOversight(member.role) ? "Write and send" : "Guide, video, content"}</span></Link>
+        <Link to="/attendance"><Icon name="roll" />Attendance<span>{isOversight(member.role) ? "Trends and missing" : "Check off your group"}</span></Link>
+        <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>
+        <Link to="/profile"><Icon name="user" />My profile<span>Name, availability</span></Link>
+      </div>
       <h2>Coming in the next updates</h2>
       <div className="more">
         {items.map(([icon, label, sub]) => (

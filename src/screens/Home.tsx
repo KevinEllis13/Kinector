@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMe } from "../auth/AuthProvider";
-import { useLastConnected, useMembers, useProblems, useWins } from "../data/hooks";
-import { daysSince, firstName, greeting, isOversight, relTime } from "../lib/format";
+import { useAttendanceSince, useLastConnected, useMembers, usePackProgress, usePacks, useProblems, useWins } from "../data/hooks";
+import { addDays, dayLabel, daysSince, firstName, greeting, isOversight, localDate, relTime, whenLabel } from "../lib/format";
+import { currentPack, missingStreak, weeklyTotals } from "../lib/week";
+import type { Member, Pack } from "../data";
+import { useStudents } from "../data/hooks";
 import { Avatar, LastBadge, Loading, StatusBadge } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { RaiseProblemSheet, ShareWinSheet } from "../voice/flows";
@@ -20,9 +23,17 @@ function StaffHome() {
   const last = useLastConnected();
   const problems = useProblems();
   const wins = useWins();
+  const packs = usePacks();
+  const nights = useAttendanceSince(addDays(localDate(), -7 * 13));
   if (members.isLoading || problems.isLoading) return <Loading />;
 
   const leaders = visibleLeaders(member, members.data ?? []);
+  const myLeaderIds = new Set(leaders.filter((m) => m.role === "leader").map((m) => m.id));
+  const totals = weeklyTotals((nights.data ?? []).filter((n) => myLeaderIds.has(n.leaderMemberId)));
+  const lastT = totals[totals.length - 1];
+  const prevT = totals[totals.length - 2];
+  const pack = currentPack(packs.data ?? []);
+  const nextScheduled = (packs.data ?? []).filter((p) => p.sendAt > new Date().toISOString()).sort((a, b) => a.sendAt.localeCompare(b.sendAt))[0];
   const need = leaders
     .map((m) => ({ m, d: daysSince(last.data?.[m.id]) }))
     .filter((x) => x.d === null || x.d > 30)
@@ -30,8 +41,6 @@ function StaffHome() {
   const open = (problems.data ?? []).filter((p) => p.status !== "Resolved");
   const urgent = open.find((p) => p.urgency === "Urgent");
   const from = (id: string) => (members.data ?? []).find((m) => m.id === id);
-  const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString();
-  const recentWins = (wins.data ?? []).filter((w) => w.createdAt > monthAgo).length;
   const notJoined = leaders.filter((m) => !m.joined).length;
   const today = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
@@ -58,7 +67,8 @@ function StaffHome() {
         <Link className="tile" to="/leaders"><span>Need a check-in</span><b>{need.length}</b><em className="meta">over 30 days</em></Link>
         <Link className="tile" to="/leaders"><span>{member.role === "coordinator" ? "Your leaders" : "Team"}</span><b>{leaders.length}</b>
           <em className="meta">{notJoined ? `${notJoined} not signed in yet` : "everyone signed in"}</em></Link>
-        <Link className="tile" to="/wins"><span>Wins</span><b>{recentWins}</b><em className="meta">last 30 days</em></Link>
+        <Link className="tile" to="/attendance"><span>{lastT ? dayLabel(lastT.date).split(",")[0] + " attendance" : "Attendance"}</span><b>{lastT?.total ?? "–"}</b>
+          {lastT && prevT ? <em style={{ color: lastT.total >= prevT.total ? "var(--grn)" : "var(--red)" }}>{lastT.total >= prevT.total ? "+" : ""}{lastT.total - prevT.total} from the week before</em> : <em className="meta">no data yet</em>}</Link>
       </div>
 
       <h2>Leaders to connect with <Link className="link" to="/leaders">All leaders</Link></h2>
@@ -70,6 +80,10 @@ function StaffHome() {
           </Link>
         )) : <div className="li">Everyone is connected. Nice work!</div>}
       </div>
+
+      <h2>This week's leader pack <Link className="link" to="/week">All packs</Link></h2>
+      {pack ? <StaffPackCard p={pack} leaders={leaders} /> : <Link className="card tap" to="/packs/new"><div className="ttl">No pack this week yet</div><div className="meta">Write the guide leaders get before they lead</div></Link>}
+      {nextScheduled && nextScheduled.id !== pack?.id && <p className="note">Next: “{nextScheduled.title}” sends {whenLabel(nextScheduled.sendAt)}.</p>}
 
       <h2>Problems <Link className="link" to="/problems">Inbox</Link></h2>
       <div className="list">
@@ -92,13 +106,34 @@ function StaffHome() {
   );
 }
 
+function StaffPackCard({ p, leaders }: { p: Pack; leaders: Member[] }) {
+  const progress = usePackProgress(p.id);
+  const aud = leaders.filter((m) => m.role === "leader" && (!p.audience.length || (m.groupId && p.audience.includes(m.groupId))));
+  const opened = aud.filter((m) => progress.data?.some((x) => x.memberId === m.id && x.opened)).length;
+  return (
+    <Link className="card tap" to={`/packs/${p.id}`}>
+      <div className="ttl">{p.series ? `${p.series}${p.week ? `, week ${p.week}` : ""}: ` : ""}{p.title}</div>
+      <div className="meta">For {dayLabel(p.forDate)}</div>
+      <div className="meter"><i style={{ width: `${aud.length ? (opened / aud.length) * 100 : 0}%` }} /></div>
+      <div className="meta">{opened} of {aud.length} leaders opened it</div>
+    </Link>
+  );
+}
+
 function LeaderHome() {
   const { member } = useMe();
   const problems = useProblems();
   const wins = useWins();
+  const packs = usePacks();
+  const students = useStudents();
+  const nights = useAttendanceSince(addDays(localDate(), -7 * 13));
   const [sheet, setSheet] = useState<"problem" | "win" | null>(null);
   const mine = (problems.data ?? []).filter((p) => p.status !== "Resolved");
+  const pack = currentPack(packs.data ?? []);
+  const team = useMembers();
+  const missing = missingStreak((students.data ?? []).filter((x) => x.leaderMemberId === member.id), (nights.data ?? []).filter((n) => n.leaderMemberId === member.id));
 
+  if (team.isLoading) return <Loading />;
   return (
     <>
       <h1>Hey {firstName(member.name)} 👋</h1>
@@ -106,10 +141,25 @@ function LeaderHome() {
       <div className="quick">
         <button onClick={() => setSheet("problem")}><i style={{ background: "var(--accSoft)", color: "#d94e22" }}><Icon name="mic" /></i>Raise a problem</button>
         <button onClick={() => setSheet("win")}><i style={{ background: "var(--yelSoft)", color: "var(--yel)" }}><Icon name="star" /></i>Share a win</button>
-        <Link to="/profile" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: "12px 6px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "inherit", textDecoration: "none" }}>
-          <i style={{ background: "var(--priSoft)", color: "var(--priText)", width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center" }}><Icon name="user" size={22} /></i>My profile
-        </Link>
+        <Link to="/attendance"><i style={{ background: "var(--grnSoft)", color: "var(--grn)" }}><Icon name="roll" /></i>Attendance</Link>
       </div>
+
+      <h2>This week's pack</h2>
+      {pack ? (
+        <Link className="card tap" to="/week">
+          <span className="badge b-o">For {dayLabel(pack.forDate)}</span>
+          <div className="ttl" style={{ marginTop: 8, fontSize: 18 }}>{pack.title}</div>
+          <div className="meta">{[pack.series && `${pack.series}${pack.week ? `, week ${pack.week}` : ""}`, pack.scripture].filter(Boolean).join(" · ")}</div>
+          <div className="meta" style={{ marginTop: 8 }}>
+            {(pack.videoTitle || pack.videoUrl) && <>{pack.mine.watched ? "✓" : "○"} Training video &nbsp; </>}{pack.mine.read ? "✓" : "○"} Read the guide
+          </div>
+        </Link>
+      ) : <p className="sub">Your guide for the next night shows up here before you lead.</p>}
+      {missing.map(({ student, missed }) => (
+        <Link key={student.id} className="card tap" to="/attendance" style={{ borderColor: "var(--yel)", background: "var(--yelSoft)", fontSize: 15 }}>
+          <b>{student.name}</b> has missed {missed} weeks in a row. Reach out this week?
+        </Link>
+      ))}
 
       <h2>My open problems <Link className="link" to="/problems">All</Link></h2>
       <div className="list">

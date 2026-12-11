@@ -28,7 +28,9 @@ Open the link it prints, enter any phone number and any 6-digit code, then pick 
 | Leaders list with last-connected badges, profiles, voice check-in notes | Done |
 | Invite people by phone number | Done |
 | Wins feed with cheers | Done |
-| Weekly leader packs, attendance, chats, tasks, calendar, goals, group texts | Next updates (database tables for tasks, events and goals are already in place) |
+| Weekly leader packs: write, schedule, send to all or some groups, see who opened and who's ready | Done |
+| Attendance: rosters, check off by tap or voice, guests, missing-3-weeks alerts, weekly trends | Done |
+| Chats, tasks, calendar, goals, group texts | Next updates (database tables for tasks, events and goals are already in place) |
 
 ## Going live: the accounts you need
 
@@ -41,7 +43,7 @@ Kinector plugs into three services. Each one is free or cheap to start.
 ### Step by step
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. In the Supabase dashboard, open **SQL Editor**, paste the contents of `supabase/migrations/20261211000000_foundation.sql`, and run it.
+2. In the Supabase dashboard, open **SQL Editor**, paste the contents of each file in `supabase/migrations/` (oldest first), and run them.
 3. Turn on phone sign-in: **Authentication > Sign In / Providers > Phone**, enable it, and enter your Twilio Account SID, Auth Token and Messaging Service SID.
 4. Add the AI function. With the [Supabase CLI](https://supabase.com/docs/guides/cli) installed:
    ```bash

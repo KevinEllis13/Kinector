@@ -21,7 +21,7 @@ export const useProblem = (id: string) => useQuery({ queryKey: keys.problem(id),
 export const useWins = () => useQuery({ queryKey: keys.wins, queryFn: api.listWins });
 
 /** A change that refreshes the given lists when it succeeds. */
-export function useAction<A>(fn: (a: A) => Promise<unknown>, refresh: readonly (readonly unknown[])[]) {
+export function useAction<A, R = unknown>(fn: (a: A) => Promise<R>, refresh: readonly (readonly unknown[])[]) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -35,3 +35,11 @@ export function useMemberLookup() {
   const map = new Map((data ?? []).map((m) => [m.id, m]));
   return (id: string | null | undefined) => (id ? map.get(id) : undefined);
 }
+
+export const packKeys = { packs: ["packs"] as const, progress: (id: string) => ["packProgress", id] as const };
+export const attKeys = { students: ["students"] as const, since: (d: string) => ["attendance", d] as const, all: ["attendance"] as const };
+
+export const usePacks = () => useQuery({ queryKey: packKeys.packs, queryFn: api.listPacks });
+export const usePackProgress = (id: string) => useQuery({ queryKey: packKeys.progress(id), queryFn: () => api.packProgress(id) });
+export const useStudents = () => useQuery({ queryKey: attKeys.students, queryFn: api.listStudents });
+export const useAttendanceSince = (date: string) => useQuery({ queryKey: attKeys.since(date), queryFn: () => api.attendanceSince(date) });

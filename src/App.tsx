@@ -8,6 +8,8 @@ import { More, Profile } from "./screens/More";
 import { ProblemView, Problems } from "./screens/Problems";
 import { SignIn } from "./screens/SignIn";
 import { Wins } from "./screens/Wins";
+import { PackEditor, PackView, Week } from "./screens/Packs";
+import { Attendance } from "./screens/Attendance";
 
 export function App() {
   const { me, loading } = useAuth();
@@ -23,6 +25,11 @@ export function App() {
           <Route path="problems" element={<Problems />} />
           <Route path="problems/:id" element={<ProblemView />} />
           <Route path="wins" element={<Wins />} />
+          <Route path="week" element={<Week />} />
+          <Route path="packs/new" element={<PackEditor />} />
+          <Route path="packs/:id" element={<PackView />} />
+          <Route path="packs/:id/edit" element={<PackEditor />} />
+          <Route path="attendance" element={<Attendance />} />
           <Route path="more" element={<More />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
