@@ -75,7 +75,7 @@ function seed(): DemoState {
 
   const pr = (p: Partial<Problem> & { replies?: ProblemReply[] }) => ({
     id: id("pr"), fromMemberId: "", title: "", what: "", who: "", help: "", urgency: "Normal" as const,
-    status: "New" as const, ownerMemberId: null, transcript: "", createdAt: ago(0), replyCount: 0, replies: [], ...p,
+    status: "New" as const, ownerMemberId: null, transcript: "", createdAt: ago(0), replyCount: 0, replies: [], photos: [] as string[], ...p,
   });
   const problems = [
     pr({ fromMemberId: "han", createdAt: ago(0, 2), title: "Student said she doesn't feel safe at home", urgency: "Urgent",
@@ -97,9 +97,9 @@ function seed(): DemoState {
   ];
 
   const wins = [
-    { id: id("w"), byMemberId: "jas", createdAt: ago(0, 2), body: "Two of my 10th grade girls asked if they could start reading the Bible together during the week. They're texting each other a chapter a day!", cheers: [], extra: 12 },
-    { id: id("w"), byMemberId: "mar", createdAt: ago(1), body: "Noah brought his neighbor Eli for the first time, and Eli asked if he could come back next week.", cheers: [], extra: 9 },
-    { id: id("w"), byMemberId: "der", createdAt: ago(3), body: "One of my seniors got into his dream school and texted our group first to pray with him. 🙌", cheers: [], extra: 15 },
+    { id: id("w"), byMemberId: "jas", createdAt: ago(0, 2), body: "Two of my 10th grade girls asked if they could start reading the Bible together during the week. They're texting each other a chapter a day!", cheers: [], extra: 12, photos: [] },
+    { id: id("w"), byMemberId: "mar", createdAt: ago(1), body: "Noah brought his neighbor Eli for the first time, and Eli asked if he could come back next week.", cheers: [], extra: 9, photos: [] },
+    { id: id("w"), byMemberId: "der", createdAt: ago(3), body: "One of my seniors got into his dream school and texted our group first to pray with him. 🙌", cheers: [], extra: 15, photos: [] },
   ];
 
   // ---- Weekly packs: this week's (sent), next week's (scheduled), last week's
@@ -296,6 +296,8 @@ const canSeeChat = (viewer: Member, c: DemoState["chats"][number]) =>
   (c.kind === "group" && (viewer.role === "admin" || viewer.role === "staff" || viewer.groupId === c.groupId)) ||
   (c.kind === "direct" && !!c.pair?.includes(viewer.id));
 
+const demoPhotos = new Map<string, string>();
+
 const DEMO_ROLE: Record<"staff" | "coordinator" | "leader", string> = { staff: "kev", coordinator: "sam", leader: "mar" };
 
 export function resetDemo() {
@@ -395,7 +397,7 @@ export const demoApi: Api = {
     return wait<ProblemDetail>({ ...p, replyCount: p.replies.length });
   },
   async raiseProblem(input) {
-    const p = { id: id("pr"), fromMemberId: me().id, status: "New" as const, ownerMemberId: null, createdAt: new Date().toISOString(), replyCount: 0, replies: [], ...input };
+    const p = { id: id("pr"), fromMemberId: me().id, status: "New" as const, ownerMemberId: null, createdAt: new Date().toISOString(), replyCount: 0, replies: [], ...input, photos: input.photos ?? [] };
     state.problems.push(p);
     save();
     return wait<Problem>(p);
@@ -425,8 +427,8 @@ export const demoApi: Api = {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     );
   },
-  async postWin(body) {
-    state.wins.push({ id: id("w"), byMemberId: me().id, body, createdAt: new Date().toISOString(), cheers: [], extra: 0 });
+  async postWin(body, photos = []) {
+    state.wins.push({ id: id("w"), byMemberId: me().id, body, createdAt: new Date().toISOString(), cheers: [], extra: 0, photos });
     save();
   },
   async toggleCheer(winId) {
@@ -664,6 +666,30 @@ export const demoApi: Api = {
   },
   onChatActivity() {
     return () => {}; // the demo refreshes on a timer instead
+  },
+
+  async uploadPhoto(kind, photo) {
+    const path = `demo/${kind}/${id("ph")}.jpg`;
+    const url = await new Promise<string>((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.readAsDataURL(photo);
+    });
+    demoPhotos.set(path, url);
+    try {
+      localStorage.setItem(`kinector-photo:${path}`, url);
+    } catch {
+      /* storage full: keep it for this visit only */
+    }
+    return path;
+  },
+  async photoUrls(paths) {
+    const out: Record<string, string> = {};
+    for (const p of paths) {
+      const u = demoPhotos.get(p) ?? localStorage.getItem(`kinector-photo:${p}`);
+      if (u) out[p] = u;
+    }
+    return wait(out);
   },
 
   async summarize() {

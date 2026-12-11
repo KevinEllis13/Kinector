@@ -33,7 +33,8 @@ Open the link it prints, enter any phone number and any 6-digit code, then pick 
 | Group texts to HS/MS students and parents: pick lists, type or speak, preview, send now or schedule, delivery counts, replies and text-back, STOP/START handled automatically, quiet hours | Done |
 | Family phone numbers: paste-in import, permission tracking; coordinators see their group's, leaders only if staff approve | Done |
 | Team chats: everyone, announcements (staff post), one per group (boys and girls apart), coordinators, direct messages; live updates; voice messages | Done |
-| Tasks, calendar, goals | Next updates (database tables for tasks, events and goals are already in place) |
+| Photos on problems and wins. Name tags and other writing are found and blurred on the phone before upload; tap to blur more | Done |
+| Tasks, calendar, goals, push notifications | Next updates (database tables for tasks, events and goals are already in place) |
 
 ## Going live: the accounts you need
 
@@ -46,7 +47,7 @@ Kinector plugs into three services. Each one is free or cheap to start.
 ### Step by step
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. In the Supabase dashboard, open **SQL Editor**, paste the contents of each file in `supabase/migrations/` (oldest first), and run them.
+2. In the Supabase dashboard, open **SQL Editor**, paste the contents of each file in `supabase/migrations/` (oldest first), and run them. (This also creates the private `photos` storage bucket.)
 3. Turn on phone sign-in: **Authentication > Sign In / Providers > Phone**, enable it, and enter your Twilio Account SID, Auth Token and Messaging Service SID.
 4. Add the AI function. With the [Supabase CLI](https://supabase.com/docs/guides/cli) installed:
    ```bash
@@ -99,4 +100,5 @@ Rules the app follows:
 - `src/data/types.ts` defines one `Api` interface with two implementations: `live.ts` (Supabase) and `demo.ts` (on-device sample data). `src/data/index.ts` picks one based on the environment.
 - Voice uses the browser's speech recognition where available, with phone keyboard dictation as the fallback. The AI runs in `supabase/functions/summarize`, so the key never reaches a phone. Audio is never stored; only the text.
 - Texting: `supabase/functions/sms` (send and schedule, via the Twilio REST API) and `supabase/functions/sms-webhook` (replies, delivery reports, STOP/START). Only staff can send. Phone numbers live in `student_contacts`, apart from the roster that leaders can read.
+- Photos: `src/photos/`. Tesseract (WASM, self-hosted in `public/ocr`, copied from `node_modules` by `scripts/copy-ocr.mjs`) finds writing on the device, and the app pixelates it before upload. Files go to the private `photos` storage bucket; problem photos are only readable by people who can see that problem.
 - Tests: `npm test` (app logic) and `npm run test:db` (database privacy rules; needs a local Postgres).

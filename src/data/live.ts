@@ -19,7 +19,7 @@ const toMember = (r: Row): Member => ({
 const toProblem = (r: Row): Problem => ({
   id: r.id, fromMemberId: r.from_member_id, title: r.title, what: r.what, who: r.who, help: r.help,
   urgency: r.urgency, status: r.status, ownerMemberId: r.owner_member_id, transcript: r.transcript,
-  createdAt: r.created_at, replyCount: r.problem_replies?.[0]?.count ?? 0,
+  createdAt: r.created_at, replyCount: r.problem_replies?.[0]?.count ?? 0, photos: r.photos ?? [],
 });
 
 const toPack = (r: Row, mid: string | null): Pack => {
@@ -184,7 +184,7 @@ export function liveApi(sb: SupabaseClient): Api {
       const row = check(
         await sb.from("problems").insert({
           church_id: church.id, from_member_id: member.id, title: p.title, what: p.what, who: p.who, help: p.help,
-          urgency: p.urgency, transcript: p.transcript,
+          urgency: p.urgency, transcript: p.transcript, photos: p.photos ?? [],
         }).select().single(),
       ) as Row;
       return toProblem(row);
@@ -206,13 +206,23 @@ export function liveApi(sb: SupabaseClient): Api {
         await sb.from("wins").select("*, win_cheers(member_id)").eq("church_id", church.id).order("created_at", { ascending: false }).limit(100),
       ) as Row[];
       return rows.map((r): Win => ({
-        id: r.id, byMemberId: r.by_member_id, body: r.body, createdAt: r.created_at,
+        id: r.id, byMemberId: r.by_member_id, body: r.body, createdAt: r.created_at, photos: r.photos ?? [],
         cheers: r.win_cheers?.length ?? 0, cheeredByMe: (r.win_cheers ?? []).some((c: Row) => c.member_id === member.id),
       }));
     },
-    async postWin(body) {
+    async postWin(body, photos = []) {
       const { church, member } = ctx();
-      check(await sb.from("wins").insert({ church_id: church.id, by_member_id: member.id, body }));
+      check(await sb.from("wins").insert({ church_id: church.id, by_member_id: member.id, body, photos }));
+    },
+    async uploadPhoto(kind, photo) {
+      const path = `${ctx().church.id}/${kind}/${crypto.randomUUID()}.jpg`;
+      check(await sb.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", upsert: false }));
+      return path;
+    },
+    async photoUrls(paths) {
+      if (!paths.length) return {};
+      const rows = check(await sb.storage.from("photos").createSignedUrls(paths, 3600)) as { path: string | null; signedUrl: string }[];
+      return Object.fromEntries(rows.filter((r) => r.path && r.signedUrl).map((r) => [r.path!, r.signedUrl]));
     },
     async toggleCheer(winId) {
       const { church, member } = ctx();

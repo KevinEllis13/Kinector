@@ -12,12 +12,20 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
 end $$;
 
+-- ---- Stand-in for Supabase storage -------------------------------------------
+create schema if not exists storage;
+create table if not exists storage.buckets (id text primary key, name text, public boolean);
+create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+alter table storage.objects enable row level security;
+
 \ir ../migrations/20261211000000_foundation.sql
 \ir ../migrations/20261211010000_packs_attendance.sql
 \ir ../migrations/20261211020000_texts.sql
 \ir ../migrations/20261211030000_chats.sql
+\ir ../migrations/20261211040000_photos.sql
 
-grant usage on schema public, auth to authenticated;
+grant usage on schema public, auth, storage to authenticated;
+grant select, insert on storage.objects to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant select on auth.users to authenticated;
 
@@ -275,6 +283,29 @@ exception when insufficient_privilege or check_violation then null; end $$;
 update public.sms_messages set status = 'canceled';
 do $$ begin assert (select status from public.sms_messages) = 'canceled', 'staff can cancel'; end $$;
 
+-- ---- Photos: problem photos follow the problem; win photos are church-wide ------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); -- Hannah adds a photo to her problem
+insert into storage.objects (bucket_id, name)
+select 'photos', church_id || '/problems/11111111-1111-1111-1111-111111111111.jpg' from public.members where name = 'Hannah';
+insert into public.problems (church_id, from_member_id, title, photos)
+select church_id, id, 'Broken window', array[church_id || '/problems/11111111-1111-1111-1111-111111111111.jpg'] from public.members where name = 'Hannah';
+do $$ begin
+  begin
+    insert into public.problems (church_id, from_member_id, title, photos)
+    select church_id, id, 'sneaky', array[church_id || '/wins/11111111-1111-1111-1111-111111111111.jpg'] from public.members where name = 'Hannah';
+    assert false, 'photo from the wrong folder accepted';
+  exception when check_violation then null; end;
+  assert (select count(*) from storage.objects) = 1, 'Hannah sees her photo';
+  begin
+    insert into storage.objects (bucket_id, name) values ('photos', 'not-a-church/problems/x.jpg');
+    assert false, 'odd path accepted';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus cannot see Hannah's problem photo
+do $$ begin assert (select count(*) from storage.objects) = 0, 'other leader cannot see a problem photo'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- coordinators can
+do $$ begin assert (select count(*) from storage.objects) = 1, 'coordinator sees problem photo'; end $$;
+
 -- ---- Team chats: boys and girls groups stay separate ---------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus (HS Boys leader)
 select public.ensure_chats((select id from public.churches)) is null as chats_made;
@@ -331,6 +362,7 @@ do $$ begin
   assert (select count(*) from public.student_contacts) = 0, 'other church sees no numbers';
   assert (select count(*) from public.sms_messages) = 0, 'other church sees no texts';
   assert (select count(*) from public.chat_messages) = 0, 'other church sees no chats';
+  assert (select count(*) from storage.objects) = 0, 'other church sees no photos';
 end $$;
 
 -- Someone with no invite claims nothing

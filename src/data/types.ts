@@ -66,6 +66,7 @@ export interface Problem {
   transcript: string;
   createdAt: string;
   replyCount: number;
+  photos: string[]; // storage paths
 }
 
 export interface ProblemDetail extends Problem {
@@ -79,6 +80,7 @@ export interface Win {
   createdAt: string;
   cheers: number;
   cheeredByMe: boolean;
+  photos: string[];
 }
 
 export interface NewProblem {
@@ -88,6 +90,7 @@ export interface NewProblem {
   help: string;
   urgency: Urgency;
   transcript: string;
+  photos?: string[];
 }
 
 export interface Invite {
@@ -285,7 +288,11 @@ export interface Api {
 
   // Wins
   listWins(): Promise<Win[]>;
-  postWin(body: string): Promise<void>;
+  postWin(body: string, photos?: string[]): Promise<void>;
+
+  // Photos (already blurred on the phone)
+  uploadPhoto(kind: "problems" | "wins", photo: Blob): Promise<string>;
+  photoUrls(paths: string[]): Promise<Record<string, string>>;
   toggleCheer(winId: string): Promise<void>;
 
   // Weekly packs

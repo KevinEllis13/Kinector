@@ -5,6 +5,7 @@ import { api, type ProblemStatus } from "../data";
 import { keys, useAction, useMemberLookup, useMembers, useProblem, useProblems } from "../data/hooks";
 import { firstName, isOversight, relTime } from "../lib/format";
 import { Avatar, BackButton, ErrorNote, Loading, MicButton, StatusBadge } from "../components/bits";
+import { PhotoStrip } from "../photos/Photos";
 import { Icon } from "../components/Icon";
 import { RaiseProblemSheet, ReplySheet } from "../voice/flows";
 
@@ -99,6 +100,7 @@ export function ProblemView() {
           <dt>Urgency</dt><dd>{p.urgency}</dd>
         </dl>
       </div>
+      <PhotoStrip paths={p.photos} />
       {p.transcript && <details className="card"><summary className="ttl">What they said (full text)</summary><p className="quote">{p.transcript}</p></details>}
 
       {oversight && (
