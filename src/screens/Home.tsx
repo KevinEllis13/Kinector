@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useMe, useWords } from "../auth/AuthProvider";
+import { useFeatures, useMe, useWords } from "../auth/AuthProvider";
 import { useAttendanceSince, useLastConnected, useMembers, usePackProgress, usePacks, useProblems, useWins } from "../data/hooks";
 import { addDays, dayLabel, daysSince, firstName, greeting, isOversight, isStaff, localDate, relTime, whenLabel } from "../lib/format";
 import { currentPack, missingStreak, weeklyTotals } from "../lib/week";
@@ -31,6 +31,7 @@ function StaffHome() {
   const wins = useWins();
   const packs = usePacks();
   const nights = useAttendanceSince(addDays(localDate(), -7 * 13));
+  const f = useFeatures();
   if (members.isLoading || problems.isLoading) return <Loading />;
 
   const leaders = visibleLeaders(member, members.data ?? []);
@@ -67,9 +68,9 @@ function StaffHome() {
         </Link>
       )}
 
-      <FocusCard />
-      <QuestionsCard />
-      <WeekEvents />
+      {f.focus && <FocusCard />}
+      {f.packs && <QuestionsCard />}
+      {f.calendar && <WeekEvents />}
 
       <div className="tiles">
         <Link className="tile" to="/problems"><span>Open problems</span><b>{open.length}</b>
@@ -77,12 +78,12 @@ function StaffHome() {
         <Link className="tile" to="/leaders"><span>Need a check-in</span><b>{need.length}</b><em className="meta">over 30 days</em></Link>
         <Link className="tile" to="/leaders"><span>{member.role === "coordinator" ? "Your leaders" : "Team"}</span><b>{leaders.length}</b>
           <em className="meta">{notJoined ? `${notJoined} not signed in yet` : "everyone signed in"}</em></Link>
-        <Link className="tile" to="/attendance"><span>{lastT ? dayLabel(lastT.date).split(",")[0] + " attendance" : "Attendance"}</span><b>{lastT?.total ?? "–"}</b>
-          {lastT && prevT ? <em style={{ color: lastT.total >= prevT.total ? "var(--grn)" : "var(--red)" }}>{lastT.total >= prevT.total ? "+" : ""}{lastT.total - prevT.total} from the week before</em> : <em className="meta">no data yet</em>}</Link>
+        {f.attendance && <Link className="tile" to="/attendance"><span>{lastT ? dayLabel(lastT.date).split(",")[0] + " attendance" : "Attendance"}</span><b>{lastT?.total ?? "–"}</b>
+          {lastT && prevT ? <em style={{ color: lastT.total >= prevT.total ? "var(--grn)" : "var(--red)" }}>{lastT.total >= prevT.total ? "+" : ""}{lastT.total - prevT.total} from the week before</em> : <em className="meta">no data yet</em>}</Link>}
       </div>
 
-      {isStaff(member.role) && <TextsCard />}
-      {isStaff(member.role) && (
+      {f.texts && isStaff(member.role) && <TextsCard />}
+      {f.assistant && isStaff(member.role) && (
         <Link className="card tap" to="/assistant">
           <div className="row"><span style={{ fontSize: 24 }} aria-hidden>✨</span>
             <div className="grow"><div className="ttl">Assistant</div><div className="meta">Draft replies and reach out to families</div></div>
@@ -100,9 +101,11 @@ function StaffHome() {
         )) : <div className="li">Everyone is connected. Nice work!</div>}
       </div>
 
+      {f.packs && <>
       <h2>This week's leader pack <Link className="link" to="/week">All packs</Link></h2>
       {pack ? <StaffPackCard p={pack} leaders={leaders} /> : <Link className="card tap" to="/packs/new"><div className="ttl">No pack this week yet</div><div className="meta">Write the guide leaders get before they lead</div></Link>}
       {nextScheduled && nextScheduled.id !== pack?.id && <p className="note">Next: “{nextScheduled.title}” sends {whenLabel(nextScheduled.sendAt)}.</p>}
+      </>}
 
       <h2>Problems <Link className="link" to="/problems">Inbox</Link></h2>
       <div className="list">
@@ -115,10 +118,10 @@ function StaffHome() {
         )) : <div className="li">No open problems.</div>}
       </div>
 
-      <MyTasks />
-      <GoalsCard />
+      {f.tasks && <MyTasks />}
+      {f.goals && <GoalsCard />}
 
-      {wins.data?.[0] && (
+      {f.wins && wins.data?.[0] && (
         <>
           <h2>Latest win <Link className="link" to="/wins">Wins feed</Link></h2>
           <WinCard w={wins.data[0]} />
@@ -192,6 +195,7 @@ function LeaderHome() {
   const students = useStudents();
   const nights = useAttendanceSince(addDays(localDate(), -7 * 13));
   const [sheet, setSheet] = useState<"problem" | "win" | null>(null);
+  const f = useFeatures();
   const mine = (problems.data ?? []).filter((p) => p.status !== "Resolved");
   const pack = currentPack(packs.data ?? []);
   const team = useMembers();
@@ -202,14 +206,15 @@ function LeaderHome() {
     <>
       <h1>Hey {firstName(member.name)} 👋</h1>
       <p className="sub">Here's your week{member.title ? ` · ${member.title}` : ""}</p>
-      <VideoPrompt pack={pack} />
-      <FocusCard />
+      {f.packs && <VideoPrompt pack={pack} />}
+      {f.focus && <FocusCard />}
       <div className="quick">
         <button onClick={() => setSheet("problem")}><i style={{ background: "var(--accSoft)", color: "#d94e22" }}><Icon name="mic" /></i>Raise a problem</button>
-        <button onClick={() => setSheet("win")}><i style={{ background: "var(--yelSoft)", color: "var(--yel)" }}><Icon name="star" /></i>Share a win</button>
-        <Link to="/attendance"><i style={{ background: "var(--grnSoft)", color: "var(--grn)" }}><Icon name="roll" /></i>Attendance</Link>
+        {f.wins && <button onClick={() => setSheet("win")}><i style={{ background: "var(--yelSoft)", color: "var(--yel)" }}><Icon name="star" /></i>Share a win</button>}
+        {f.attendance && <Link to="/attendance"><i style={{ background: "var(--grnSoft)", color: "var(--grn)" }}><Icon name="roll" /></i>Attendance</Link>}
       </div>
 
+      {f.packs && <>
       <h2>This week's pack</h2>
       {pack ? (
         <Link className="card tap" to="/week">
@@ -221,14 +226,15 @@ function LeaderHome() {
           </div>
         </Link>
       ) : <p className="sub">Your guide for the next night shows up here before you lead.</p>}
-      {missing.map(({ student, missed }) => (
+      </>}
+      {f.attendance && missing.map(({ student, missed }) => (
         <Link key={student.id} className="card tap" to="/attendance" style={{ borderColor: "var(--yel)", background: "var(--yelSoft)", fontSize: 15 }}>
           <b>{student.name}</b> has missed {missed} weeks in a row. Reach out this week?
         </Link>
       ))}
 
-      <WeekEvents />
-      <MyTasks />
+      {f.calendar && <WeekEvents />}
+      {f.tasks && <MyTasks />}
 
       <h2>My open problems <Link className="link" to="/problems">All</Link></h2>
       <div className="list">
@@ -240,7 +246,7 @@ function LeaderHome() {
         )) : <div className="li meta">Nothing open. Tap "Raise a problem" any time you need help.</div>}
       </div>
 
-      {wins.data?.[0] && (
+      {f.wins && wins.data?.[0] && (
         <>
           <h2>Latest win <Link className="link" to="/wins">Wins feed</Link></h2>
           <WinCard w={wins.data[0]} />

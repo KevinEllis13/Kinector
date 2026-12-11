@@ -80,10 +80,10 @@ export function liveApi(sb: SupabaseClient): Api {
     const rows = check(await sb.rpc("claim_membership")) as Row[] | null;
     const row = rows?.[0];
     if (!row) return (me = null);
-    const church = check(await sb.from("churches").select("id, name, org_type, ministries(name)").eq("id", row.church_id).single()) as Row;
+    const church = check(await sb.from("churches").select("id, name, org_type, features, ministries(name)").eq("id", row.church_id).single()) as Row;
     me = {
       member: toMember(row),
-      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church" },
+      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church", features: church.features ?? {} },
     };
     return me;
   }
@@ -471,6 +471,10 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async logGoal(gid, amount, note) {
       check(await sb.from("goal_updates").insert({ church_id: ctx().church.id, goal_id: gid, amount, note }));
+    },
+    async saveFeatures(features) {
+      check(await sb.from("churches").update({ features }).eq("id", ctx().church.id));
+      ctx().church.features = features;
     },
     async listFocus(weekOf) {
       const rows = check(await sb.from("focus_items").select("id, body").eq("church_id", ctx().church.id).eq("week_of", weekOf).order("sort")) as Row[];

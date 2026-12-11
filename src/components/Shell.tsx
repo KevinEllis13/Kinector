@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { useMe } from "../auth/AuthProvider";
+import { useFeatures, useMe } from "../auth/AuthProvider";
 import { api } from "../data";
 import { useProblems } from "../data/hooks";
 import { isOversight } from "../lib/format";
@@ -12,10 +12,12 @@ export function Shell() {
   const { data: problems } = useProblems();
   const open = (problems ?? []).filter((p) => p.status !== "Resolved").length;
   const unread = useUnreadChats();
+  const f = useFeatures();
 
-  const tabs: [string, IconName, string, number?][] = isOversight(member.role)
-    ? [["/", "home", "Home"], ["/leaders", "people", "Leaders"], ["/chats", "chat", "Chats", unread], ["/problems", "alert", "Problems", open], ["/more", "grid", "More"]]
-    : [["/", "home", "Home"], ["/week", "book", "This week"], ["/chats", "chat", "Chats", unread], ["/problems", "alert", "Problems"], ["/more", "grid", "More"]];
+  const all: ([string, IconName, string, number?] | false)[] = isOversight(member.role)
+    ? [["/", "home", "Home"], ["/leaders", "people", "Leaders"], f.chats && ["/chats", "chat", "Chats", unread], ["/problems", "alert", "Problems", open], ["/more", "grid", "More"]]
+    : [["/", "home", "Home"], f.packs && ["/week", "book", "This week"], f.chats && ["/chats", "chat", "Chats", unread], ["/problems", "alert", "Problems"], ["/more", "grid", "More"]];
+  const tabs = all.filter((t): t is [string, IconName, string, number?] => !!t);
 
   return (
     <>

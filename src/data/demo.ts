@@ -1,7 +1,7 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, AttendanceNight, CalEvent, Church, OrgType, Chat, FocusItem, Goal, GoalUpdate, PackQuestion, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
+  Api, AttendanceNight, CalEvent, Church, OrgType, Chat, Feature, FocusItem, Goal, GoalUpdate, PackQuestion, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, Win,
 } from "./types";
 import { addDays, COLORS, localDate, mondayOf, nextWeekday } from "../lib/format";
@@ -34,6 +34,7 @@ interface DemoState {
   goalUpdates: Record<string, GoalUpdate[]>;
   focus: Record<string, FocusItem[]>; // by week_of (Monday)
   questions: PackQuestion[];
+  features?: Partial<Record<Feature, boolean>>;
 }
 
 const KEY = "kinector-demo-v8";
@@ -47,7 +48,7 @@ const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
   other: { name: "Riverside Community Choir", ministry: "Main Team" },
 };
 /** The demo can preview how the app reads for other kinds of teams (same sample people). */
-const church = (): Church => ({ id: "demo-church", ...DEMO_ORGS[state.orgType ?? "church"], type: state.orgType ?? "church" });
+const church = (): Church => ({ id: "demo-church", ...DEMO_ORGS[state.orgType ?? "church"], type: state.orgType ?? "church", features: state.features ?? {} });
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
 let seq = 0;
@@ -783,6 +784,11 @@ export const demoApi: Api = {
   async deleteGoal(gid) {
     adminOnly();
     state.goals = state.goals.filter((x) => x.id !== gid);
+    save();
+  },
+  async saveFeatures(features) {
+    if (me().role !== "admin") throw new Error("Only the main admin changes settings.");
+    state.features = features;
     save();
   },
   async listFocus(weekOf) {

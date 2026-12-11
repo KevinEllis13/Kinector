@@ -12,7 +12,10 @@ export interface Church {
   name: string;
   ministry: string; // the program name, e.g. "Student Ministries"
   type: OrgType;
+  features?: Partial<Record<Feature, boolean>>; // false = turned off in Settings
 }
+
+export type Feature = "chats" | "texts" | "assistant" | "packs" | "focus" | "attendance" | "calendar" | "tasks" | "goals" | "wins" | "photos";
 
 export interface Group {
   id: string;
@@ -400,6 +403,7 @@ export interface Api {
   goalUpdates(goalId: string): Promise<GoalUpdate[]>;
   logGoal(goalId: string, amount: number, note: string): Promise<void>;
   // This week's focus on the home screen (staff set it; everyone sees it)
+  saveFeatures(features: Partial<Record<Feature, boolean>>): Promise<void>;
   listFocus(weekOf: string): Promise<FocusItem[]>;
   saveFocus(weekOf: string, items: string[]): Promise<void>;
   // Questions leaders send after the weekly video (staff read them)

@@ -28,6 +28,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211070000_goals_custom.sql
 \ir ../migrations/20261211080000_focus_questions.sql
 \ir ../migrations/20261211090000_assistant.sql
+\ir ../migrations/20261211100000_features.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -431,6 +432,17 @@ do $$ begin
     insert into public.goal_updates (church_id, goal_id, amount) select church_id, id, 5 from public.goals;
     assert false, 'leader logged progress';
   exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+
+-- Settings: only the main admin flips feature switches
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.churches set features = '{"texts": false}' where name = 'Hope Valley Church';
+do $$ begin assert (select features->>'texts' from public.churches where name = 'Hope Valley Church') = 'false', 'admin changes settings'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  update public.churches set features = '{}';
+  assert (select features->>'texts' from public.churches) = 'false', 'coordinator cannot change settings';
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 

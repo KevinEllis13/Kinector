@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth, useMe, useWords } from "../auth/AuthProvider";
+import { useAuth, useFeatures, useMe, useWords } from "../auth/AuthProvider";
 import { api } from "../data";
 import { keys, useAction, useGroups } from "../data/hooks";
 import { formatPhone, isOversight, isStaff, ROLE_LABEL } from "../lib/format";
@@ -16,20 +16,22 @@ export function More() {
   const words = useWords();
   const { member, church } = useMe();
   const { signOut } = useAuth();
+  const f = useFeatures();
   return (
     <>
       <h1>More</h1>
       <div className="more">
-        <Link to="/week"><Icon name="book" />Weekly pack<span>{isOversight(member.role) ? "Write and send" : "Guide, video, content"}</span></Link>
-        <Link to="/attendance"><Icon name="roll" />Attendance<span>{isOversight(member.role) ? "Trends and missing" : "Check off your group"}</span></Link>
-        {isStaff(member.role) && <Link to="/assistant"><Icon name="sms" />Assistant<span>AI drafts texts and emails</span></Link>}
-        {isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>{Cap(words.people)} and {words.families}</span></Link>}
+        {f.packs && <Link to="/week"><Icon name="book" />Weekly pack<span>{isOversight(member.role) ? "Write and send" : "Guide, video, content"}</span></Link>}
+        {f.attendance && <Link to="/attendance"><Icon name="roll" />Attendance<span>{isOversight(member.role) ? "Trends and missing" : "Check off your group"}</span></Link>}
+        {f.assistant && isStaff(member.role) && <Link to="/assistant"><Icon name="sms" />Assistant<span>AI drafts texts and emails</span></Link>}
+        {f.texts && isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>{Cap(words.people)} and {words.families}</span></Link>}
         {!isStaff(member.role) && (member.role === "coordinator" || member.canSeeContacts) &&
           <Link to="/families"><Icon name="phone" />Family numbers<span>{member.role === "coordinator" ? `Your group's ${words.families}` : `Your ${words.people}' ${words.families}`}</span></Link>}
-        <Link to="/tasks"><Icon name="task" />Tasks<span>{isOversight(member.role) ? "Assign and check off" : "Your to-dos"}</span></Link>
-        <Link to="/calendar"><Icon name="cal" />Calendar<span>Events and RSVPs</span></Link>
-        <Link to="/goals"><Icon name="goal" />Goals<span>Progress this year</span></Link>
-        <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>
+        {f.tasks && <Link to="/tasks"><Icon name="task" />Tasks<span>{isOversight(member.role) ? "Assign and check off" : "Your to-dos"}</span></Link>}
+        {f.calendar && <Link to="/calendar"><Icon name="cal" />Calendar<span>Events and RSVPs</span></Link>}
+        {f.goals && <Link to="/goals"><Icon name="goal" />Goals<span>Progress this year</span></Link>}
+        {f.wins && <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>}
+        {member.role === "admin" && <Link to="/settings"><Icon name="grid" />Settings<span>Turn features on or off</span></Link>}
         {member.role === "admin" && <Link to="/groups"><Icon name="people" />Groups<span>Name your team's groups</span></Link>}
         <Link to="/profile"><Icon name="user" />My profile<span>Name, availability</span></Link>
       </div>

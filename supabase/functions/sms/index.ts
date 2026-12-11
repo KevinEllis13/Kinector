@@ -52,8 +52,9 @@ async function send(req: Request, input: Record<string, unknown>) {
   if (!toPhone && !lists.length) return json({ error: "Pick who it goes to." }, 400);
 
   const db = admin();
-  const { data: church } = await db.from("churches").select("id, name, sms_number, timezone").eq("id", churchId).single();
+  const { data: church } = await db.from("churches").select("id, name, sms_number, timezone, features").eq("id", churchId).single();
   if (!church) return json({ error: "Church not found." }, 404);
+  if (church.features?.texts === false) return json({ error: "Group texts are turned off in Settings." }, 409);
   if (!church.sms_number) return json({ error: "Texting isn't set up yet. Add your church's Twilio number first (see the setup steps)." }, 409);
 
   // One-to-one: never text someone who said STOP; otherwise they need permission or to have texted us first.

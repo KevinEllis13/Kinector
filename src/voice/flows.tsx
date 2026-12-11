@@ -1,5 +1,5 @@
 // The voice flows: raise a problem, share a win, log a check-in.
-import { useWords } from "../auth/AuthProvider";
+import { useFeature, useWords } from "../auth/AuthProvider";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Member, type Urgency } from "../data";
@@ -39,6 +39,7 @@ function ProblemReview({ said, ai, aiNote, onDone }: ReviewProps & { onDone: () 
   const toast = useToast();
   const nav = useNavigate();
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const photosOn = useFeature("photos");
   const send = useAction(async () => api.raiseProblem({ ...p, transcript: said, photos: await uploadAll("problems", photos) }), [keys.problems]);
   const set = (k: keyof typeof p) => (v: string) => setP({ ...p, [k]: v });
   return (
@@ -59,7 +60,7 @@ function ProblemReview({ said, ai, aiNote, onDone }: ReviewProps & { onDone: () 
           <b>If anyone is in danger, call 911 first.</b> Follow {words.safety}. The app never replaces a phone call.
         </p>
       )}
-      <PhotoAttach photos={photos} onChange={setPhotos} />
+      {photosOn && <PhotoAttach photos={photos} onChange={setPhotos} />}
       <SaidFooter said={said} aiNote={aiNote} />
       <p className="note">Goes to all coordinators and staff. Nothing is sent until you tap Send.</p>
       <ErrorNote error={send.error} />
@@ -93,11 +94,12 @@ function WinReview({ said, ai, aiNote, onDone }: ReviewProps & { onDone: () => v
   const toast = useToast();
   const nav = useNavigate();
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const photosOn = useFeature("photos");
   const post = useAction(async () => api.postWin(text.trim(), await uploadAll("wins", photos)), [keys.wins]);
   return (
     <>
       <Field id="win-text" label="Your win" value={text} onChange={setText} multiline />
-      <PhotoAttach photos={photos} onChange={setPhotos} />
+      {photosOn && <PhotoAttach photos={photos} onChange={setPhotos} />}
       <SaidFooter said={said} aiNote={aiNote} />
       <ErrorNote error={post.error} />
       <button className="btn full" style={{ marginTop: 12 }} disabled={post.isPending || !text.trim()} onClick={() =>
