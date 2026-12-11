@@ -33,6 +33,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211110000_table_access.sql
 \ir ../migrations/20261211120000_plans.sql
 \ir ../migrations/20261211130000_profile_photos.sql
+\ir ../migrations/20261211140000_text_allowance.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -480,6 +481,32 @@ end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 update public.members set photo = church_id::text || '/people/22222222-2222-2222-2222-222222222222.jpg' where name = 'Hannah';
 do $$ begin assert (select photo from public.members where name = 'Hannah') is not null, 'staff set a leader''s photo'; end $$;
+
+-- Text allowance: staff can't mark how many texts a message uses; Free has none; Growth has 1,500
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.sms_messages (church_id, body, lists, sent_by, texts)
+select id, 'Allowance test', '{hs_parents}', public.my_member_id(id), 999 from public.churches where name = 'Hope Valley Church';
+do $$ begin
+  assert (select texts from public.sms_messages where body = 'Allowance test') = 0, 'staff cannot set texts used';
+  assert (select allowance from public.text_usage((select id from public.churches where name = 'Hope Valley Church'))) = 0, 'free plan has no texts';
+  begin
+    update public.churches set texts_per_month = 99999;
+    raise exception 'admin changed allowance';
+  exception when raise_exception then
+    if sqlerrm = 'admin changed allowance' then raise; end if;
+  end;
+end $$;
+reset role;
+update public.churches set plan = 'growth' where name = 'Hope Valley Church';
+update public.sms_messages set texts = 300, status = 'sent' where body = 'Allowance test';
+set role authenticated;
+do $$ declare u record; begin
+  select * into u from public.text_usage((select id from public.churches where name = 'Hope Valley Church'));
+  assert u.allowance = 1500 and u.used = 300, format('growth usage %s of %s', u.used, u.allowance);
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+do $$ begin assert (select count(*) from public.text_usage((select id from public.churches where name = 'Hope Valley Church' limit 1))) = 0, 'other teams cannot see usage'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Lakeside Tigers', 'Basketball', 'Pat', 'sports') is not null as other_church_created;

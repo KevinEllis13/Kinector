@@ -4,7 +4,7 @@
 // Secrets: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, CRON_SECRET (see README).
 // Deploy with --no-verify-jwt: this function checks who is calling itself.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { digits, groupTextBody, outOfQuietHours, twilioSend, webhookUrl } from "../_shared/texting.ts";
+import { digits, groupTextBody, limitMessage, outOfQuietHours, segments, textsLeft, twilioSend, webhookUrl } from "../_shared/texting.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -72,12 +72,23 @@ async function send(req: Request, input: Record<string, unknown>) {
   if (isNaN(asked.getTime())) return json({ error: "That send time isn't valid." }, 400);
   const sendAt = toPhone ? asked : outOfQuietHours(asked, church.timezone);
 
+  // Monthly text allowance: check before anything is saved.
+  let need = segments(body);
+  if (!toPhone) {
+    const { data: aud, error: audErr } = await db.rpc("sms_audience", { c: churchId, pick: lists });
+    if (audErr) throw audErr;
+    need = (aud ?? []).filter((a: { ok: boolean }) => a.ok).length * segments(groupTextBody(church.name, body));
+  }
+  const left = await textsLeft(db, churchId);
+  if (need > left) return json({ error: limitMessage(need, left) }, 402);
+
   const { data: me } = await user.rpc("my_member_id", { c: churchId });
   // Insert as the signed-in person: only staff pass the privacy rules.
   const { data: msg, error } = await user.from("sms_messages").insert({
     church_id: churchId, body, lists: toPhone ? [] : lists, to_phone: toPhone, send_at: sendAt.toISOString(), sent_by: me,
   }).select().single();
   if (error || !msg) return json({ error: "Only staff can send texts." }, 403);
+  await db.from("sms_messages").update({ texts: need }).eq("id", msg.id); // holds its place in this month's allowance
 
   let result = { recipients: 0, failed: 0 };
   if (sendAt.getTime() <= Date.now() + 30_000) result = await dispatch(db, msg.id);
@@ -109,6 +120,16 @@ async function dispatch(db: SupabaseClient, id: string) {
     phones = (aud ?? []).filter((a: { ok: boolean }) => a.ok).map((a: { phone: string }) => a.phone);
     text = groupTextBody(church!.name, msg.body);
   }
+
+  // Checked again at send time, so nothing (a scheduled text, a direct insert) can go past the allowance.
+  const need = phones.length * segments(text);
+  const left = await textsLeft(db, msg.church_id, id);
+  if (need > left) {
+    await db.from("sms_messages").update({ status: "failed", texts: 0, error: limitMessage(need, left) }).eq("id", id);
+    if (msg.to_phone) throw new Error(limitMessage(need, left));
+    return { recipients: 0, failed: phones.length };
+  }
+  await db.from("sms_messages").update({ texts: need }).eq("id", id);
 
   let failed = 0;
   let lastError = "";

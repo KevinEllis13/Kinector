@@ -308,6 +308,10 @@ export function liveApi(sb: SupabaseClient): Api {
       check(await sb.rpc("save_attendance", { leader: n.leaderMemberId, night: n.date, present: n.present, guest_count: n.guests }));
     },
 
+    async textUsage() {
+      const rows = check(await sb.rpc("text_usage", { c: ctx().church.id })) as Row[] | null;
+      return { used: rows?.[0]?.used ?? 0, allowance: rows?.[0]?.allowance ?? 0 };
+    },
     async textingReady() {
       const row = check(await sb.from("churches").select("sms_number").eq("id", ctx().church.id).single()) as Row;
       return { ready: !!row.sms_number, number: row.sms_number ?? null };

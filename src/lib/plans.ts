@@ -16,10 +16,13 @@ export const PLANS: PlanInfo[] = [
   { key: "starter", name: "Starter", monthly: 29, people: 40, pitch: "For one ministry or team",
     includes: ["Everything in Free", "Weekly packs and training videos", "Attendance and goals"] },
   { key: "growth", name: "Growth", monthly: 59, people: 100, pitch: "For growing teams",
-    includes: ["Everything in Starter", "Group texts to families", "AI assistant and voice summaries", "Photos with name tags blurred"] },
+    includes: ["Everything in Starter", "Group texts: 1,500 a month", "AI assistant and voice summaries", "Photos with name tags blurred"] },
   { key: "unlimited", name: "Unlimited", monthly: 119, people: null, pitch: "For a whole church or organization",
-    includes: ["Everything in Growth", "Unlimited people", "More than one ministry or department", "Priority help"] },
+    includes: ["Everything in Growth", "Unlimited people", "Group texts: 4,000 a month", "More than one ministry or department", "Priority help"] },
 ];
+
+/** Group texts included each month. Keep in step with text_allowance() in the database. */
+export const TEXTS: Record<Plan, number> = { free: 0, starter: 0, growth: 1500, unlimited: 4000 };
 
 export const FOUNDING_OFF = 0.5; // founding teams: half off for life
 export const PER_PERSON = 6; // businesses can pay per person per month instead

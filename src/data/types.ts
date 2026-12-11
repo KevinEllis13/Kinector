@@ -212,6 +212,12 @@ export interface SentText {
   delivered: number;
   failed: number;
   sentByMemberId: string | null;
+  texts?: number; // counted against the monthly allowance
+}
+
+export interface TextUsage {
+  used: number; // this month, including scheduled
+  allowance: number; // 0 = this plan has no group texts
 }
 
 export interface TextThread {
@@ -377,6 +383,8 @@ export interface Api {
 
   // Group texts (staff only; contacts also coordinators and approved leaders)
   textingReady(): Promise<{ ready: boolean; number: string | null }>;
+  /** Texts used this month and how many the plan includes. */
+  textUsage(): Promise<TextUsage>;
   smsLists(): Promise<SmsListInfo[]>;
   listContacts(): Promise<Contact[]>;
   consents(): Promise<Record<string, Consent>>; // phone -> permission; missing = not asked

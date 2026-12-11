@@ -78,3 +78,25 @@ export const LIST_NAMES: Record<string, string> = {
 
 /** What a group text looks like on someone's phone. */
 export const groupTextBody = (church: string, body: string) => `${church}: ${body.trim()} Reply STOP to opt out.`;
+
+/** How many texts one message takes (carriers split long ones). Same rule as src/lib/texting.ts. */
+export function segments(text: string): number {
+  // deno-lint-ignore no-control-regex
+  const plain = /^[\x00-\x7F’‘“”–—]*$/.test(text);
+  const one = plain ? 160 : 70;
+  const each = plain ? 153 : 67;
+  return text.length <= one ? 1 : Math.ceil(text.length / each);
+}
+
+/** Texts left this month for a team; the plan's allowance minus what's used or scheduled. */
+// deno-lint-ignore no-explicit-any
+export async function textsLeft(db: any, churchId: string, skip: string | null = null): Promise<number> {
+  const [{ data: used }, { data: allowance }] = await Promise.all([
+    db.rpc("texts_used", { c: churchId, skip }),
+    db.rpc("text_allowance", { c: churchId }),
+  ]);
+  return Math.max(0, (allowance ?? 0) - (used ?? 0));
+}
+
+export const limitMessage = (need: number, left: number) =>
+  `This needs ${need} text${need === 1 ? "" : "s"}, but your plan has ${left} left this month. Texting starts again on the 1st, or a bigger plan includes more.`;

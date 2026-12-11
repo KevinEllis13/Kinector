@@ -45,10 +45,11 @@ export const useStudents = () => useQuery({ queryKey: attKeys.students, queryFn:
 export const useAttendanceSince = (date: string) => useQuery({ queryKey: attKeys.since(date), queryFn: () => api.attendanceSince(date) });
 
 export const textKeys = {
-  ready: ["textingReady"] as const, lists: ["smsLists"] as const, contacts: ["contacts"] as const, consents: ["consents"] as const,
+  ready: ["textingReady"] as const, usage: ["textUsage"] as const, lists: ["smsLists"] as const, contacts: ["contacts"] as const, consents: ["consents"] as const,
   sent: ["sentTexts"] as const, threads: ["textThreads"] as const, thread: (p: string) => ["textThread", p] as const,
 };
 export const useTextingReady = () => useQuery({ queryKey: textKeys.ready, queryFn: api.textingReady });
+export const useTextUsage = () => useQuery({ queryKey: textKeys.usage, queryFn: api.textUsage });
 export const useSmsLists = () => useQuery({ queryKey: textKeys.lists, queryFn: api.smsLists });
 export const useContacts = () => useQuery({ queryKey: textKeys.contacts, queryFn: api.listContacts });
 export const useConsents = () => useQuery({ queryKey: textKeys.consents, queryFn: api.consents });

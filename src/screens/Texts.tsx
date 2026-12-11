@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMe, useWords } from "../auth/AuthProvider";
 import { api, type Consent, type Contact, type SmsList } from "../data";
 import {
-  textKeys, useAction, useConsents, useContacts, usePhoneBook, useSentTexts, useSmsLists, useTextingReady, useTextThread, useTextThreads,
+  textKeys, useAction, useConsents, useTextUsage, useContacts, usePhoneBook, useSentTexts, useSmsLists, useTextingReady, useTextThread, useTextThreads,
 } from "../data/hooks";
 import { formatPhone, isStaff, normalizePhone, relTime, whenLabel } from "../lib/format";
 import { groupTextBody, inQuietHours, parseContacts, segments } from "../lib/texting";
@@ -23,7 +23,7 @@ function StaffOnly({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-const allTextKeys = [textKeys.sent, textKeys.lists, textKeys.threads];
+const allTextKeys = [textKeys.sent, textKeys.lists, textKeys.threads, textKeys.usage];
 
 /* ---------------- Send a group text ---------------- */
 
@@ -32,10 +32,12 @@ export function Texts() {
 }
 
 function TextsInner() {
-  const { church } = useMe();
+  const me = useMe();
+  const { church } = me;
   const w = useWords();
   const toast = useToast();
   const ready = useTextingReady();
+  const usage = useTextUsage();
   const LISTS = listsFor(church.type);
   const lists = useSmsLists();
   const sent = useSentTexts();
@@ -56,6 +58,10 @@ function TextsInner() {
   const sendAt = when === "later" && at ? new Date(at) : null;
   const quiet = inQuietHours(sendAt ?? new Date());
   const unread = (threads.data ?? []).reduce((a, t) => a + t.unread, 0);
+  const left = usage.data ? Math.max(0, usage.data.allowance - usage.data.used) : Infinity;
+  const need = reach * segs;
+  const noTexts = usage.data?.allowance === 0;
+  const tooMany = need > left;
 
   const send = useAction(() => api.sendText({ body: text.trim(), lists: to, sendAt: sendAt?.toISOString() ?? null }), allTextKeys);
   const cancel = useAction((id: string) => api.cancelText(id), allTextKeys);
@@ -78,6 +84,14 @@ function TextsInner() {
       {ready.data && !ready.data.ready && (
         <div className="card urgent"><div className="ttl">Texting isn't connected yet</div>
           <div className="meta">Your {w.org} needs a texting number from Twilio. The setup steps are in the app's instructions (README). You can still add families now.</div></div>
+      )}
+      {noTexts && (
+        <div className="card urgent"><div className="ttl">Group texts come with the Growth plan</div>
+          <div className="meta">Texts reach {w.people} and {w.families} who don't have the app. You can still message everyone who has the app in Chats.</div>
+          {me.member.role === "admin" && <Link to="/plans" className="btn ghost sm" style={{ marginTop: 8, display: "inline-block" }}>See plans</Link>}</div>
+      )}
+      {usage.data && !noTexts && (
+        <p className="note" style={{ marginTop: -4 }}>{usage.data.used.toLocaleString()} of {usage.data.allowance.toLocaleString()} texts used this month · resets on the 1st</p>
       )}
       <div className="tiles">
         <Link className="tile" to="/texts/replies"><span>Replies</span><b>{threads.data?.length ?? "–"}</b>
@@ -127,17 +141,21 @@ function TextsInner() {
         Texts go out between 8 AM and 8 PM. Replies come back to Replies. Anyone who texts STOP is removed automatically.
       </p>
       <ErrorNote error={send.error} />
+      {tooMany && !noTexts && reach > 0 && text.trim() && (
+        <p className="note" style={{ color: "var(--red)" }}>This needs {need.toLocaleString()} texts, but you have {left.toLocaleString()} left this month. Pick fewer lists or shorten the message.</p>
+      )}
       {confirm ? (
         <div className="card" style={{ borderColor: "var(--pri)" }}>
           <div className="ttl">{when === "later" ? "Schedule" : "Send"} to {reach} {reach === 1 ? "person" : "people"}?</div>
           <div className="meta">{notYet ? `${notYet} on these lists haven't given permission yet and won't get it.` : "Everyone on these lists has given permission."}</div>
+          {usage.data && <div className="meta">Uses {need.toLocaleString()} of your {left.toLocaleString()} texts left this month.</div>}
           <div className="btns" style={{ marginTop: 10 }}>
             <button className="btn" disabled={send.isPending} onClick={doSend}>{send.isPending ? "Sending…" : "Yes, send"}</button>
             <button className="btn line" onClick={() => setConfirm(false)}>Not yet</button>
           </div>
         </div>
       ) : (
-        <button className="btn full" disabled={!to.length || !text.trim() || (when === "later" && !at) || !reach} onClick={() => setConfirm(true)}>
+        <button className="btn full" disabled={!to.length || !text.trim() || (when === "later" && !at) || !reach || tooMany} onClick={() => setConfirm(true)}>
           {when === "later" ? "Schedule" : "Send"} to {reach} {reach === 1 ? "person" : "people"}
         </button>
       )}

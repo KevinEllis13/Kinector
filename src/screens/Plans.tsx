@@ -2,12 +2,13 @@
 // Paying isn't built yet; every team stays on its current plan until billing opens.
 import { useState } from "react";
 import { useMe } from "../auth/AuthProvider";
-import { useMembers } from "../data/hooks";
+import { useMembers, useTextUsage } from "../data/hooks";
 import { FOUNDING_OFF, PER_PERSON, PLANS, money, planOf, seats, usesPerPerson, yearly } from "../lib/plans";
 
 export function Plans() {
   const me = useMe();
   const { data: members } = useMembers();
+  const { data: texts } = useTextUsage();
   const [byYear, setByYear] = useState(false);
   if (me.member.role !== "admin") return <p className="empty">Only the main admin can see plans.</p>;
 
@@ -24,9 +25,14 @@ export function Plans() {
       <div className="card">
         <div className="meta">Your plan</div>
         <div className="ttl" style={{ fontSize: 20 }}>{current.name}{founding && <span className="badge" style={{ marginLeft: 8, background: "var(--priSoft)", color: "var(--priText)", fontSize: 12 }}>Founding team · half off</span>}</div>
-        <div className="meta" style={{ color: use.over ? "var(--bad, #e5484d)" : undefined }}>
+        <div className="meta" style={{ color: use.over ? "var(--red)" : undefined }}>
           {use.label}{use.over ? ". You're over this plan's limit." : use.near ? ". Almost full." : ""}
         </div>
+        {texts && (
+          <div className="meta">
+            {texts.allowance ? `${texts.used.toLocaleString()} of ${texts.allowance.toLocaleString()} group texts used this month` : "Group texts come with Growth and Unlimited"}
+          </div>
+        )}
       </div>
 
       <div className="seg" role="group" aria-label="Billing period">

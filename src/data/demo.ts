@@ -1,11 +1,12 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
+import { TEXTS } from "../lib/plans";
 import type {
   Api, AttendanceNight, CalEvent, Church, OrgType, Chat, Feature, FocusItem, Goal, GoalUpdate, PackQuestion, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
-  SmsList, Student, TextLine, TextThread, Win,
+  SmsList, Student, TextLine, TextThread, TextUsage, Win,
 } from "./types";
 import { addDays, COLORS, localDate, mondayOf, nextWeekday } from "../lib/format";
-import { divisionOf, nextSendTime } from "../lib/texting";
+import { divisionOf, groupTextBody, nextSendTime, segments } from "../lib/texting";
 import { listsFor } from "../lib/words";
 
 interface DemoState {
@@ -385,6 +386,14 @@ const canSeeChat = (viewer: Member, c: DemoState["chats"][number]) =>
   (c.kind === "direct" && !!c.pair?.includes(viewer.id));
 
 const demoPhotos = new Map<string, string>();
+
+function demoTextUsage(): TextUsage {
+  const month = new Date().toISOString().slice(0, 7);
+  const used = state.texts
+    .filter((t) => ["scheduled", "sending", "sent"].includes(t.status) && t.sendAt.slice(0, 7) === month)
+    .reduce((a, t) => a + (t.texts ?? t.recipients), 0);
+  return { used, allowance: TEXTS[church().plan ?? "free"] };
+}
 /** Demo photos are kept on this device as data links. */
 async function keepPhoto(kind: string, photo: Blob): Promise<string> {
   const path = `demo/${kind}/${id("ph")}.jpg`;
@@ -676,6 +685,9 @@ export const demoApi: Api = {
     save();
     return wait({ added, updated });
   },
+  async textUsage() {
+    return wait(demoTextUsage());
+  },
   async sendText({ body, lists, sendAt }) {
     staffOnly();
     if (!body.trim() || !lists.length) throw new Error("Write a message and pick who it goes to.");
@@ -683,7 +695,10 @@ export const demoApi: Api = {
     const at = nextSendTime(asked);
     const due = at.getTime() <= Date.now() + 30_000;
     const phones = audience(state.students, state.groups, state.contacts, state.consent, lists).filter((a) => a.ok).map((a) => a.phone);
-    state.texts.push({
+    const need = phones.length * segments(groupTextBody(church().name, body));
+    const { used, allowance } = demoTextUsage();
+    if (need > allowance - used) throw new Error(`This needs ${need} texts, but your plan has ${Math.max(0, allowance - used)} left this month.`);
+    state.texts.push({ texts: need,
       id: id("tx"), body: body.trim(), lists, toPhone: null, sendAt: at.toISOString(), status: due ? "sent" : "scheduled",
       recipients: due ? phones.length : 0, delivered: due ? phones.length : 0, failed: 0, sentByMemberId: me().id, phones: due ? phones : [],
     });
