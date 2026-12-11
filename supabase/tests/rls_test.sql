@@ -23,6 +23,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211020000_texts.sql
 \ir ../migrations/20261211030000_chats.sql
 \ir ../migrations/20261211040000_photos.sql
+\ir ../migrations/20261211050000_tasks_calendar_goals.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -305,6 +306,23 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus cannot
 do $$ begin assert (select count(*) from storage.objects) = 0, 'other leader cannot see a problem photo'; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- coordinators can
 do $$ begin assert (select count(*) from storage.objects) = 1, 'coordinator sees problem photo'; end $$;
+
+-- ---- Tasks: boys and girls apart; leaders only check off ----------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); -- Kev assigns one task to each leader
+insert into public.tasks (church_id, title, assignee_member_id, created_by)
+select church_id, 'Task for ' || name, id, public.my_member_id(church_id) from public.members where name in ('Marcus', 'Hannah');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- Sam (HS Boys coordinator)
+do $$ begin assert (select count(*) from public.tasks) = 1 and (select title from public.tasks) = 'Task for Marcus', 'coordinator sees only his group''s tasks'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus
+do $$ begin
+  assert (select count(*) from public.tasks) = 1, 'leader sees his own task';
+  update public.tasks set done = true;
+  assert (select done from public.tasks), 'leader checks it off';
+  begin
+    update public.tasks set title = 'renamed';
+    assert false, 'leader renamed a task';
+  exception when insufficient_privilege then null; end;
+end $$;
 
 -- ---- Team chats: boys and girls groups stay separate ---------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus (HS Boys leader)

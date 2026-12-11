@@ -244,6 +244,40 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+// ---- Tasks, calendar, goals
+export interface Task {
+  id: string;
+  title: string;
+  assigneeMemberId: string | null;
+  dueDate: string | null; // YYYY-MM-DD
+  done: boolean;
+  createdBy: string | null;
+}
+export type TaskInput = Pick<Task, "title" | "assigneeMemberId" | "dueDate">;
+
+export interface CalEvent {
+  id: string;
+  title: string;
+  startsOn: string; // YYYY-MM-DD
+  endsOn: string | null;
+  timeLabel: string; // "6:30–8:30 PM"
+  place: string;
+  serving: string; // who's serving
+  notes: string;
+  going: string[]; // member ids who said yes
+  notGoing: string[];
+}
+export type EventInput = Omit<CalEvent, "id" | "going" | "notGoing">;
+
+export interface Goal {
+  id: string;
+  title: string;
+  current: number;
+  target: number;
+  unit: string;
+}
+export type GoalInput = Omit<Goal, "id">;
+
 export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply";
 
 export interface AiContext {
@@ -324,6 +358,23 @@ export interface Api {
   listTextThreads(): Promise<TextThread[]>;
   getTextThread(phone: string): Promise<TextLine[]>;
   markThreadRead(phone: string): Promise<void>;
+
+  // Tasks (staff and coordinators assign; leaders check off their own)
+  listTasks(): Promise<Task[]>;
+  saveTask(input: TaskInput, id?: string): Promise<void>;
+  setTaskDone(id: string, done: boolean): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+
+  // Calendar (staff and coordinators manage; everyone RSVPs)
+  listEvents(): Promise<CalEvent[]>;
+  saveEvent(input: EventInput, id?: string): Promise<void>;
+  deleteEvent(id: string): Promise<void>;
+  rsvp(eventId: string, going: boolean | null): Promise<void>;
+
+  // Goals (staff manage; everyone sees)
+  listGoals(): Promise<Goal[]>;
+  saveGoal(input: GoalInput, id?: string): Promise<void>;
+  deleteGoal(id: string): Promise<void>;
 
   // Team chats
   listChats(): Promise<Chat[]>;

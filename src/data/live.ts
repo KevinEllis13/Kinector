@@ -407,6 +407,53 @@ export function liveApi(sb: SupabaseClient): Api {
       check(await sb.from("sms_inbound").update({ read: true }).eq("church_id", ctx().church.id).eq("from_phone", phone).eq("read", false));
     },
 
+    async listTasks() {
+      const rows = check(await sb.from("tasks").select("*").eq("church_id", ctx().church.id).order("due_date", { nullsFirst: false }).limit(500)) as Row[];
+      return rows.map((r) => ({ id: r.id, title: r.title, assigneeMemberId: r.assignee_member_id, dueDate: r.due_date, done: r.done, createdBy: r.created_by }));
+    },
+    async saveTask(t, tid) {
+      const { church, member } = ctx();
+      const row = { title: t.title, assignee_member_id: t.assigneeMemberId, due_date: t.dueDate };
+      check(tid ? await sb.from("tasks").update(row).eq("id", tid) : await sb.from("tasks").insert({ ...row, church_id: church.id, created_by: member.id }));
+    },
+    async setTaskDone(tid, done) {
+      check(await sb.from("tasks").update({ done }).eq("id", tid));
+    },
+    async deleteTask(tid) {
+      check(await sb.from("tasks").delete().eq("id", tid));
+    },
+    async listEvents() {
+      const rows = check(await sb.from("events").select("*, event_rsvps(member_id, going)").eq("church_id", ctx().church.id).order("starts_on").limit(500)) as Row[];
+      return rows.map((r) => ({
+        id: r.id, title: r.title, startsOn: r.starts_on, endsOn: r.ends_on, timeLabel: r.time_label, place: r.place, serving: r.serving, notes: r.notes ?? "",
+        going: (r.event_rsvps ?? []).filter((x: Row) => x.going).map((x: Row) => x.member_id),
+        notGoing: (r.event_rsvps ?? []).filter((x: Row) => !x.going).map((x: Row) => x.member_id),
+      }));
+    },
+    async saveEvent(e, eid) {
+      const { church, member } = ctx();
+      const row = { title: e.title, starts_on: e.startsOn, ends_on: e.endsOn, time_label: e.timeLabel, place: e.place, serving: e.serving, notes: e.notes };
+      check(eid ? await sb.from("events").update(row).eq("id", eid) : await sb.from("events").insert({ ...row, church_id: church.id, created_by: member.id }));
+    },
+    async deleteEvent(eid) {
+      check(await sb.from("events").delete().eq("id", eid));
+    },
+    async rsvp(eventId, going) {
+      const { church, member } = ctx();
+      if (going === null) check(await sb.from("event_rsvps").delete().eq("event_id", eventId).eq("member_id", member.id));
+      else check(await sb.from("event_rsvps").upsert({ event_id: eventId, member_id: member.id, church_id: church.id, going }));
+    },
+    async listGoals() {
+      const rows = check(await sb.from("goals").select("*").eq("church_id", ctx().church.id).order("sort").order("created_at")) as Row[];
+      return rows.map((r) => ({ id: r.id, title: r.title, current: Number(r.current), target: Number(r.target), unit: r.unit }));
+    },
+    async saveGoal(g, gid) {
+      check(gid ? await sb.from("goals").update(g).eq("id", gid) : await sb.from("goals").insert({ ...g, church_id: ctx().church.id }));
+    },
+    async deleteGoal(gid) {
+      check(await sb.from("goals").delete().eq("id", gid));
+    },
+
     async listChats() {
       const { church, member } = ctx();
       check(await sb.rpc("ensure_chats", { c: church.id }));

@@ -72,3 +72,8 @@ export function usePhoneBook() {
 export const chatKeys = { list: ["chats"] as const, messages: (id: string) => ["chatMessages", id] as const };
 export const useChats = () => useQuery({ queryKey: chatKeys.list, queryFn: api.listChats, refetchInterval: 20_000 });
 export const useChatMessages = (id: string) => useQuery({ queryKey: chatKeys.messages(id), queryFn: () => api.chatMessages(id), refetchInterval: 5_000 });
+
+export const planKeys = { tasks: ["tasks"] as const, events: ["events"] as const, goals: ["goals"] as const };
+export const useTasks = () => useQuery({ queryKey: planKeys.tasks, queryFn: api.listTasks });
+export const useEvents = () => useQuery({ queryKey: planKeys.events, queryFn: api.listEvents });
+export const useGoals = () => useQuery({ queryKey: planKeys.goals, queryFn: api.listGoals });

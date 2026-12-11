@@ -12,6 +12,8 @@ import { RaiseProblemSheet, ShareWinSheet } from "../voice/flows";
 import { WinCard } from "./Wins";
 import { visibleLeaders } from "./Leaders";
 import { useUnreadTexts } from "./Texts";
+import { EventCard, GoalRow, TaskRow } from "./Plan";
+import { useEvents, useGoals, useTasks } from "../data/hooks";
 
 export function Home() {
   const { member } = useMe();
@@ -99,12 +101,54 @@ function StaffHome() {
         )) : <div className="li">No open problems.</div>}
       </div>
 
+      <MyTasks />
+      <ComingUp n={3} />
+      <GoalsCard />
+
       {wins.data?.[0] && (
         <>
           <h2>Latest win <Link className="link" to="/wins">Wins feed</Link></h2>
           <WinCard w={wins.data[0]} />
         </>
       )}
+    </>
+  );
+}
+
+function MyTasks() {
+  const { member } = useMe();
+  const tasks = useTasks();
+  const mine = (tasks.data ?? []).filter((t) => !t.done && t.assigneeMemberId === member.id)
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  if (!mine.length) return null;
+  return (
+    <>
+      <h2>My tasks <Link className="link" to="/tasks">All tasks</Link></h2>
+      <div className="list">{mine.slice(0, 4).map((t) => <TaskRow key={t.id} t={t} showWho={false} />)}</div>
+    </>
+  );
+}
+
+function ComingUp({ n }: { n: number }) {
+  const events = useEvents();
+  const today = localDate();
+  const next = (events.data ?? []).filter((e) => (e.endsOn ?? e.startsOn) >= today).slice(0, n);
+  if (!next.length) return null;
+  return (
+    <>
+      <h2>Coming up <Link className="link" to="/calendar">Calendar</Link></h2>
+      {next.map((e) => <EventCard key={e.id} e={e} />)}
+    </>
+  );
+}
+
+function GoalsCard() {
+  const goals = useGoals();
+  if (!goals.data?.length) return null;
+  return (
+    <>
+      <h2>Goals <Link className="link" to="/goals">All goals</Link></h2>
+      <div className="card" style={{ display: "grid", gap: 12 }}>{goals.data.slice(0, 2).map((g) => <GoalRow key={g.id} g={g} />)}</div>
     </>
   );
 }
@@ -177,6 +221,9 @@ function LeaderHome() {
           <b>{student.name}</b> has missed {missed} weeks in a row. Reach out this week?
         </Link>
       ))}
+
+      <MyTasks />
+      <ComingUp n={1} />
 
       <h2>My open problems <Link className="link" to="/problems">All</Link></h2>
       <div className="list">

@@ -1,7 +1,7 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, AttendanceNight, Chat, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
+  Api, AttendanceNight, CalEvent, Chat, Goal, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, Win,
 } from "./types";
 import { addDays, COLORS, localDate, nextWeekday } from "../lib/format";
@@ -26,10 +26,13 @@ interface DemoState {
   chats: { id: string; kind: ChatKind; name: string; groupId: string | null; pair: string[] | null }[];
   chatMessages: (ChatMessage & { chatId: string })[];
   chatReads: Record<string, string>; // `${chatId}:${memberId}` -> ISO
+  tasks: Task[];
+  events: CalEvent[];
+  goals: Goal[];
 }
 
-const KEY = "kinector-demo-v4";
-const VERSION = 4;
+const KEY = "kinector-demo-v5";
+const VERSION = 5;
 const CHURCH = { id: "demo-church", name: "Hope Valley Church", ministry: "Student Ministries" };
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
@@ -231,7 +234,46 @@ function seed(): DemoState {
   const chatReads: DemoState["chatReads"] = {};
   for (const c of chats) for (const mem of members) chatReads[`${c.id}:${mem.id}`] = ago(1);
 
+  // ---- Tasks, calendar, goals
+  const tk = (title: string, who: string, due: number, done = false, by = "kev"): Task =>
+    ({ id: id("tk"), title, assigneeMemberId: who, dueDate: addDays(today, due), done, createdBy: by });
+  const tasks = [
+    tk("Send retreat permission forms to parents", "han", 1, false, "rach"),
+    tk("Watch \"Leading through hard questions\" video", "mar", 5, false, "sam"),
+    tk("Text every guy who missed last week", "mar", 2, true, "sam"),
+    tk("Find a co-leader for 11th grade guys", "sam", 28),
+    tk("Book bus for winter retreat", "kev", 4),
+    tk("Bring snacks for Christmas party", "mar", 6, false, "sam"),
+    tk("Plan senior night", "der", 40, false, "sam"),
+  ];
+  const ev = (title: string, startsOn: string, timeLabel: string, place: string, serving: string, endsOn: string | null = null, going: string[] = []): CalEvent =>
+    ({ id: id("ev"), title, startsOn, endsOn, timeLabel, place, serving, notes: "", going, notGoing: [] });
+  const y = new Date().getFullYear();
+  const next = (m: number, d: number) => { // the next time this month/day comes around
+    const t = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    return t >= today ? t : `${y + 1}-${t.slice(5)}`;
+  };
+  const events = [
+    ev("Christmas party + Wednesday Night", addDays(thisWed, 7), "6:30–8:30 PM", "HS Room", "All HS leaders", null, ["jas", "der", "oli", "sam"]),
+    ev("No Wednesday Night (Christmas break)", addDays(thisWed, 14), "", "", ""),
+    ev("Leader training night", next(1, 6), "6:00–7:00 PM", "Room 204", "All leaders", null, ["rach"]),
+    ev("Winter Retreat", next(1, 15), "Fri–Sun", "Pine Lake Camp", "12 leaders needed", next(1, 17), ["der", "jas", "sam"]),
+    ev("Senior night", next(2, 12), "7:00 PM", "Fellowship Hall", "Derek, Sam"),
+    ev("Spring break serve trip", next(3, 20), "", "Gulf Coast", "8 leaders", next(3, 25)),
+    ev("Senior send-off", next(5, 20), "7:00 PM", "Fellowship Hall", "All leaders"),
+    ev("Summer camp", next(6, 22), "", "Camp Wildwood", "16 leaders", next(6, 26)),
+    ev("Fall kickoff", next(8, 12), "6:30 PM", "HS Room", "All leaders"),
+    ev("Fall bonfire outreach", next(10, 30), "7:00 PM", "Church field", "All leaders"),
+  ];
+  const goals: Goal[] = [
+    { id: id("gl"), title: "Average 80 students on Wednesday nights", current: 77, target: 80, unit: "students" },
+    { id: id("gl"), title: "Every leader connected with monthly", current: 6, target: 8, unit: "leaders" },
+    { id: id("gl"), title: "Add 10 new leaders this year", current: 4, target: 10, unit: "leaders" },
+    { id: id("gl"), title: "40 students at winter retreat", current: 31, target: 40, unit: "signed up" },
+  ];
+
   return {
+    tasks, events, goals,
     version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance, contacts, consent, texts, inbound,
     chats, chatMessages, chatReads,
   };
@@ -618,6 +660,72 @@ export const demoApi: Api = {
   async markThreadRead(phone) {
     staffOnly();
     state.inbound.forEach((m) => { if (m.phone === phone) m.read = true; });
+    save();
+  },
+
+  async listTasks() {
+    const viewer = me();
+    const staff = viewer.role === "admin" || viewer.role === "staff";
+    const inMyGroup = (mid: string | null) => !!mid && state.members.find((x) => x.id === mid)?.groupId === viewer.groupId && viewer.groupId !== null;
+    return wait(state.tasks.filter((t) => staff || t.assigneeMemberId === viewer.id ||
+      (viewer.role === "coordinator" && (t.createdBy === viewer.id || inMyGroup(t.assigneeMemberId)))));
+  },
+  async saveTask(input, tid) {
+    const viewer = me();
+    if (!isOversight(viewer.role)) throw new Error("Ask your coordinator to add tasks.");
+    const t = tid ? state.tasks.find((x) => x.id === tid) : undefined;
+    if (t) Object.assign(t, input);
+    else state.tasks.push({ id: id("tk"), ...input, done: false, createdBy: viewer.id });
+    save();
+  },
+  async setTaskDone(tid, done) {
+    const t = state.tasks.find((x) => x.id === tid);
+    if (t) t.done = done;
+    save();
+  },
+  async deleteTask(tid) {
+    if (!isOversight(me().role)) throw new Error("Only coordinators and staff remove tasks.");
+    state.tasks = state.tasks.filter((x) => x.id !== tid);
+    save();
+  },
+  async listEvents() {
+    return wait([...state.events].sort((a, b) => a.startsOn.localeCompare(b.startsOn)));
+  },
+  async saveEvent(input, eid) {
+    if (!isOversight(me().role)) throw new Error("Only coordinators and staff add events.");
+    const e = eid ? state.events.find((x) => x.id === eid) : undefined;
+    if (e) Object.assign(e, input);
+    else state.events.push({ id: id("ev"), ...input, going: [], notGoing: [] });
+    save();
+  },
+  async deleteEvent(eid) {
+    if (!isOversight(me().role)) throw new Error("Only coordinators and staff remove events.");
+    state.events = state.events.filter((x) => x.id !== eid);
+    save();
+  },
+  async rsvp(eventId, going) {
+    const mid = me().id;
+    const e = state.events.find((x) => x.id === eventId);
+    if (!e) return;
+    e.going = e.going.filter((x) => x !== mid);
+    e.notGoing = e.notGoing.filter((x) => x !== mid);
+    if (going === true) e.going.push(mid);
+    if (going === false) e.notGoing.push(mid);
+    save();
+  },
+  async listGoals() {
+    return wait(state.goals);
+  },
+  async saveGoal(input, gid) {
+    staffOnly();
+    const g = gid ? state.goals.find((x) => x.id === gid) : undefined;
+    if (g) Object.assign(g, input);
+    else state.goals.push({ id: id("gl"), ...input });
+    save();
+  },
+  async deleteGoal(gid) {
+    staffOnly();
+    state.goals = state.goals.filter((x) => x.id !== gid);
     save();
   },
 

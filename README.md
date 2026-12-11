@@ -34,7 +34,8 @@ Open the link it prints, enter any phone number and any 6-digit code, then pick 
 | Family phone numbers: paste-in import, permission tracking; coordinators see their group's, leaders only if staff approve | Done |
 | Team chats: everyone, announcements (staff post), one per group (boys and girls apart), coordinators, direct messages; live updates; voice messages | Done |
 | Photos on problems and wins. Name tags and other writing are found and blurred on the phone before upload; tap to blur more | Done |
-| Tasks, calendar, goals, push notifications | Next updates (database tables for tasks, events and goals are already in place) |
+| Tasks (assign by voice, leaders check off; coordinators see only their group's), 12-month calendar with RSVPs, goals with progress | Done |
+| Push notifications | Next update (database tables for tasks, events and goals are already in place) |
 
 ## Going live: the accounts you need
 

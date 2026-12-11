@@ -5,15 +5,9 @@ import { api } from "../data";
 import { keys, useAction, useGroups } from "../data/hooks";
 import { formatPhone, isOversight, isStaff, ROLE_LABEL } from "../lib/format";
 import { Avatar, ErrorNote } from "../components/bits";
-import { Icon, type IconName } from "../components/Icon";
+import { Icon } from "../components/Icon";
 import { useToast } from "../components/Toast";
 import { resetDemo } from "../data/demo";
-
-const COMING: [IconName, string, string][] = [
-  ["task", "Tasks", "Assign and check off"],
-  ["cal", "Calendar", "Events and RSVPs"],
-  ["goal", "Goals", "Progress this year"],
-];
 
 export function More() {
   const { member, church } = useMe();
@@ -27,14 +21,11 @@ export function More() {
         {isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>Students and parents</span></Link>}
         {!isStaff(member.role) && (member.role === "coordinator" || member.canSeeContacts) &&
           <Link to="/families"><Icon name="phone" />Family numbers<span>{member.role === "coordinator" ? "Your group's parents" : "Your students' parents"}</span></Link>}
+        <Link to="/tasks"><Icon name="task" />Tasks<span>{isOversight(member.role) ? "Assign and check off" : "Your to-dos"}</span></Link>
+        <Link to="/calendar"><Icon name="cal" />Calendar<span>Events and RSVPs</span></Link>
+        <Link to="/goals"><Icon name="goal" />Goals<span>Progress this year</span></Link>
         <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>
         <Link to="/profile"><Icon name="user" />My profile<span>Name, availability</span></Link>
-      </div>
-      <h2>Coming in the next updates</h2>
-      <div className="more">
-        {COMING.map(([icon, label, sub]) => (
-          <button key={label} disabled style={{ opacity: 0.6, cursor: "default" }}><Icon name={icon} />{label}<span>{sub}</span></button>
-        ))}
       </div>
       <h2>Your church</h2>
       <div className="card" style={{ fontSize: 15 }}>
