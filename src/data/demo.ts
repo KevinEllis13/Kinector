@@ -48,7 +48,7 @@ const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
   other: { name: "Riverside Community Choir", ministry: "Main Team" },
 };
 /** The demo can preview how the app reads for other kinds of teams (same sample people). */
-const church = (): Church => ({ id: "demo-church", ...DEMO_ORGS[state.orgType ?? "church"], type: state.orgType ?? "church", features: state.features ?? {} });
+const church = (): Church => ({ id: "demo-church", ...DEMO_ORGS[state.orgType ?? "church"], type: state.orgType ?? "church", features: state.features ?? {}, plan: "growth", founding: true });
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
 let seq = 0;

@@ -32,6 +32,7 @@ export function More() {
         {f.goals && <Link to="/goals"><Icon name="goal" />Goals<span>Progress this year</span></Link>}
         {f.wins && <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>}
         {member.role === "admin" && <Link to="/settings"><Icon name="grid" />Settings<span>Turn features on or off</span></Link>}
+        {member.role === "admin" && <Link to="/plans"><Icon name="star" />Plan<span>Prices and your plan</span></Link>}
         {member.role === "admin" && <Link to="/groups"><Icon name="people" />Groups<span>Name your team's groups</span></Link>}
         <Link to="/profile"><Icon name="user" />My profile<span>Name, availability</span></Link>
       </div>

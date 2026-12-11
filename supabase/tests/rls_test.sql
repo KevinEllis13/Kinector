@@ -10,6 +10,7 @@ create or replace function auth.uid() returns uuid language sql stable as
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
 end $$;
 
 -- ---- Stand-in for Supabase storage -------------------------------------------
@@ -29,6 +30,8 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211080000_focus_questions.sql
 \ir ../migrations/20261211090000_assistant.sql
 \ir ../migrations/20261211100000_features.sql
+\ir ../migrations/20261211110000_table_access.sql
+\ir ../migrations/20261211120000_plans.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -445,6 +448,17 @@ do $$ begin
   assert (select features->>'texts' from public.churches) = 'false', 'coordinator cannot change settings';
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+
+-- Plans: not even the main admin can change the plan from the app
+do $$ begin
+  begin
+    update public.churches set plan = 'unlimited', founding = true where name = 'Hope Valley Church';
+    raise exception 'admin changed plan';
+  exception when raise_exception then
+    if sqlerrm = 'admin changed plan' then raise; end if;
+  end;
+  assert (select plan from public.churches where name = 'Hope Valley Church') = 'free', 'plan stays free';
+end $$;
 
 -- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');

@@ -13,7 +13,11 @@ export interface Church {
   ministry: string; // the program name, e.g. "Student Ministries"
   type: OrgType;
   features?: Partial<Record<Feature, boolean>>; // false = turned off in Settings
+  plan?: Plan; // missing = free
+  founding?: boolean; // founding teams get half off
 }
+
+export type Plan = "free" | "starter" | "growth" | "unlimited";
 
 export type Feature = "chats" | "texts" | "assistant" | "packs" | "focus" | "attendance" | "calendar" | "tasks" | "goals" | "wins" | "photos";
 
