@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth, useMe } from "../auth/AuthProvider";
 import { api } from "../data";
 import { keys, useAction, useGroups } from "../data/hooks";
-import { formatPhone, isOversight, ROLE_LABEL } from "../lib/format";
+import { formatPhone, isOversight, isStaff, ROLE_LABEL } from "../lib/format";
 import { Avatar, ErrorNote } from "../components/bits";
 import { Icon, type IconName } from "../components/Icon";
 import { useToast } from "../components/Toast";
@@ -19,19 +19,21 @@ const COMING: [IconName, string, string][] = [
 export function More() {
   const { member, church } = useMe();
   const { signOut } = useAuth();
-  const items = isOversight(member.role) ? [...COMING, ["sms", "Group texts", "Students and parents"] as [IconName, string, string]] : COMING;
   return (
     <>
       <h1>More</h1>
       <div className="more">
         <Link to="/week"><Icon name="book" />Weekly pack<span>{isOversight(member.role) ? "Write and send" : "Guide, video, content"}</span></Link>
         <Link to="/attendance"><Icon name="roll" />Attendance<span>{isOversight(member.role) ? "Trends and missing" : "Check off your group"}</span></Link>
+        {isStaff(member.role) && <Link to="/texts"><Icon name="sms" />Group texts<span>Students and parents</span></Link>}
+        {!isStaff(member.role) && (member.role === "coordinator" || member.canSeeContacts) &&
+          <Link to="/families"><Icon name="phone" />Family numbers<span>{member.role === "coordinator" ? "Your group's parents" : "Your students' parents"}</span></Link>}
         <Link to="/wins"><Icon name="star" />Wins<span>Encourage the team</span></Link>
         <Link to="/profile"><Icon name="user" />My profile<span>Name, availability</span></Link>
       </div>
       <h2>Coming in the next updates</h2>
       <div className="more">
-        {items.map(([icon, label, sub]) => (
+        {COMING.map(([icon, label, sub]) => (
           <button key={label} disabled style={{ opacity: 0.6, cursor: "default" }}><Icon name={icon} />{label}<span>{sub}</span></button>
         ))}
       </div>

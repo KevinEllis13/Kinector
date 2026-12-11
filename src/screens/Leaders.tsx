@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMe } from "../auth/AuthProvider";
 import { api, type Member, type Role } from "../data";
 import { keys, useAction, useCheckins, useGroups, useLastConnected, useMembers } from "../data/hooks";
-import { daysSince, formatPhone, isStaff, monthYear, normalizePhone, relTime, ROLE_LABEL, shortDate } from "../lib/format";
+import { daysSince, firstName, formatPhone, isStaff, monthYear, normalizePhone, relTime, ROLE_LABEL, shortDate } from "../lib/format";
 import { Avatar, BackButton, ErrorNote, LastBadge, Loading } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
@@ -95,6 +95,24 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Staff decide which leaders may see their own students' family phone numbers. */
+function ContactAccess({ p }: { p: Member }) {
+  const { member } = useMe();
+  const toast = useToast();
+  const set = useAction((on: boolean) => api.setContactAccess(p.id, on), [keys.members]);
+  if (!isStaff(member.role)) return null;
+  return (
+    <div className="card">
+      <label className="row" style={{ fontSize: 15 }}>
+        <input type="checkbox" checked={p.canSeeContacts} disabled={set.isPending}
+          onChange={(e) => { const on = e.target.checked; set.mutate(on, { onSuccess: () => toast(on ? "Approved" : "Turned off") }); }} />
+        <span className="grow">Can see family phone numbers<br /><span className="meta">Only for {firstName(p.name)}'s own students. Off unless you approve.</span></span>
+      </label>
+      <ErrorNote error={set.error} />
+    </div>
+  );
+}
+
 export function LeaderProfile() {
   const { id = "" } = useParams();
   const members = useMembers();
@@ -125,6 +143,7 @@ export function LeaderProfile() {
           <dt>Signed in</dt><dd>{p.joined ? "Yes" : "Not yet"}</dd>
         </dl>
       </div>
+      {p.role === "leader" && <ContactAccess p={p} />}
       <button className="btn full" onClick={() => setLogging(true)}>
         <Icon name="mic" size={18} style={{ verticalAlign: -3 }} /> Log a check-in
       </button>

@@ -28,6 +28,7 @@ export interface Member {
   availability: string;
   servingSince: string | null; // YYYY-MM-DD
   joined: boolean; // has signed in at least once
+  canSeeContacts: boolean; // staff let this leader see their students' family numbers
 }
 
 export interface Me {
@@ -151,6 +152,73 @@ export interface AttendanceNight {
   guests: number;
 }
 
+// ---- Group texts (students and parents get texts only, never the app)
+export type SmsList = "hs_students" | "hs_parents" | "ms_students" | "ms_parents";
+
+export interface SmsListInfo {
+  list: SmsList;
+  total: number; // phone numbers on the list
+  ready: number; // have permission
+  optedOut: number; // texted STOP
+}
+
+/** A student with their family's numbers. Staff only. */
+export interface Contact {
+  studentId: string;
+  name: string;
+  grade: string;
+  studentPhone: string;
+  parentName: string;
+  parentPhone: string;
+  parent2Name: string;
+  parent2Phone: string;
+}
+
+export type Consent = "yes" | "no" | "stopped"; // no = not asked yet
+
+export interface ContactImportRow {
+  name: string;
+  grade: string;
+  studentPhone: string;
+  parentName: string;
+  parentPhone: string;
+}
+
+export interface SentText {
+  id: string;
+  body: string;
+  lists: SmsList[];
+  toPhone: string | null;
+  sendAt: string;
+  status: "scheduled" | "sending" | "sent" | "failed" | "canceled";
+  recipients: number;
+  delivered: number;
+  failed: number;
+  sentByMemberId: string | null;
+}
+
+export interface TextThread {
+  phone: string;
+  lastBody: string;
+  lastAt: string;
+  lastFromThem: boolean;
+  unread: number;
+}
+
+export interface TextLine {
+  id: string;
+  fromThem: boolean;
+  body: string;
+  at: string;
+  status?: string; // our texts: queued, delivered, failed…
+}
+
+export interface SendResult {
+  sendAt: string;
+  delayed: boolean; // moved to 8 AM because of quiet hours
+  recipients: number;
+}
+
 export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply";
 
 export interface AiContext {
@@ -209,6 +277,24 @@ export interface Api {
   addStudent(input: { name: string; grade: string; leaderMemberId: string | null }): Promise<Student>;
   attendanceSince(date: string): Promise<AttendanceNight[]>;
   saveAttendance(night: AttendanceNight): Promise<void>;
+
+  setContactAccess(memberId: string, on: boolean): Promise<void>; // staff only
+
+  // Group texts (staff only; contacts also coordinators and approved leaders)
+  textingReady(): Promise<{ ready: boolean; number: string | null }>;
+  smsLists(): Promise<SmsListInfo[]>;
+  listContacts(): Promise<Contact[]>;
+  consents(): Promise<Record<string, Consent>>; // phone -> permission; missing = not asked
+  saveContact(c: Contact): Promise<void>;
+  setConsent(phone: string, yes: boolean): Promise<void>;
+  importContacts(rows: ContactImportRow[], haveConsent: boolean): Promise<{ added: number; updated: number }>;
+  sendText(input: { body: string; lists: SmsList[]; sendAt: string | null }): Promise<SendResult>;
+  textPerson(phone: string, body: string): Promise<void>;
+  cancelText(id: string): Promise<void>;
+  listSentTexts(): Promise<SentText[]>;
+  listTextThreads(): Promise<TextThread[]>;
+  getTextThread(phone: string): Promise<TextLine[]>;
+  markThreadRead(phone: string): Promise<void>;
 
   // AI
   summarize(kind: VoiceKind, text: string, context?: AiContext): Promise<Record<string, unknown> | null>;

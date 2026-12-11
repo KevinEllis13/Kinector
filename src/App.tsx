@@ -10,6 +10,7 @@ import { SignIn } from "./screens/SignIn";
 import { Wins } from "./screens/Wins";
 import { PackEditor, PackView, Week } from "./screens/Packs";
 import { Attendance } from "./screens/Attendance";
+import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
 
 export function App() {
   const { me, loading } = useAuth();
@@ -30,6 +31,11 @@ export function App() {
           <Route path="packs/:id" element={<PackView />} />
           <Route path="packs/:id/edit" element={<PackEditor />} />
           <Route path="attendance" element={<Attendance />} />
+          <Route path="texts" element={<Texts />} />
+          <Route path="texts/replies" element={<TextReplies />} />
+          <Route path="texts/to/:phone" element={<TextThreadView />} />
+          <Route path="texts/families" element={<Families />} />
+          <Route path="families" element={<Families />} />
           <Route path="more" element={<More />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

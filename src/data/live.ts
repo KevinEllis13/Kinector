@@ -1,14 +1,19 @@
 // The real backend: Supabase (database, phone sign-in, and the AI function).
 // The database's own privacy rules decide what each person can see; this file just asks.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Api, AttendanceNight, Checkin, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, Student, Win } from "./types";
-import { normalizePhone } from "../lib/format";
+import type {
+  Api, AttendanceNight, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, SentText, SmsListInfo, Student,
+  TextLine, TextThread, Win,
+} from "./types";
+import { SMS_LISTS } from "../lib/texting";
+import { isStaff as isStaffRole, normalizePhone } from "../lib/format";
 
 type Row = Record<string, any>;
 
 const toMember = (r: Row): Member => ({
   id: r.id, name: r.name, phone: r.phone, role: r.role, title: r.title ?? "", groupId: r.group_id,
   color: r.color, availability: r.availability ?? "", servingSince: r.serving_since, joined: !!r.user_id,
+  canSeeContacts: !!r.can_see_contacts,
 });
 
 const toProblem = (r: Row): Problem => ({
@@ -34,6 +39,29 @@ const packRow = (p: PackInput) => ({
 });
 
 const toStudent = (r: Row): Student => ({ id: r.id, name: r.name, grade: r.grade, leaderMemberId: r.leader_member_id, groupId: r.group_id });
+
+const toContact = (r: Row): Contact => {
+  const c = (Array.isArray(r.student_contacts) ? r.student_contacts[0] : r.student_contacts) ?? {};
+  return {
+    studentId: r.id, name: r.name, grade: r.grade, studentPhone: c.student_phone ?? "", parentName: c.parent_name ?? "",
+    parentPhone: c.parent_phone ?? "", parent2Name: c.parent2_name ?? "", parent2Phone: c.parent2_phone ?? "",
+  };
+};
+
+const toSent = (r: Row): SentText => ({
+  id: r.id, body: r.body, lists: r.lists ?? [], toPhone: r.to_phone, sendAt: r.send_at, status: r.status,
+  recipients: r.recipients, delivered: r.delivered, failed: r.failed, sentByMemberId: r.sent_by,
+});
+
+/** Edge Functions return { error } with a helpful message; dig it out. */
+async function fnError(error: unknown): Promise<Error> {
+  const res = (error as { context?: Response })?.context;
+  if (res && typeof res.json === "function") {
+    const body = await res.json().catch(() => null);
+    if (body?.error) return new Error(body.error);
+  }
+  return error instanceof Error ? error : new Error("Something went wrong. Try again.");
+}
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -246,6 +274,127 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async saveAttendance(n) {
       check(await sb.rpc("save_attendance", { leader: n.leaderMemberId, night: n.date, present: n.present, guest_count: n.guests }));
+    },
+
+    async textingReady() {
+      const row = check(await sb.from("churches").select("sms_number").eq("id", ctx().church.id).single()) as Row;
+      return { ready: !!row.sms_number, number: row.sms_number ?? null };
+    },
+    async smsLists() {
+      const c = ctx().church.id;
+      return Promise.all(SMS_LISTS.map(async (list): Promise<SmsListInfo> => {
+        const rows = check(await sb.rpc("sms_audience", { c, pick: [list] })) as Row[];
+        return { list, total: rows.length, ready: rows.filter((r) => r.ok).length, optedOut: rows.filter((r) => r.opted_out).length };
+      }));
+    },
+    async listContacts() {
+      const rows = check(
+        await sb.from("students").select("id, name, grade, student_contacts(*)").eq("church_id", ctx().church.id).eq("active", true).order("name"),
+      ) as Row[];
+      // Staff see everyone. Others only get back the families they may see.
+      return (isStaffRole(ctx().member.role) ? rows : rows.filter((r) => r.student_contacts)).map(toContact);
+    },
+    async setContactAccess(memberId, on) {
+      check(await sb.from("members").update({ can_see_contacts: on }).eq("id", memberId));
+    },
+    async consents() {
+      const rows = check(await sb.from("sms_consent").select("phone, opted_in, source").eq("church_id", ctx().church.id)) as Row[];
+      return Object.fromEntries(rows.map((r): [string, Consent] => [r.phone, r.opted_in ? "yes" : r.source === "reply" ? "stopped" : "no"]));
+    },
+    async saveContact(c) {
+      const church = ctx().church.id;
+      check(await sb.from("students").update({ name: c.name, grade: c.grade }).eq("id", c.studentId));
+      check(await sb.from("student_contacts").upsert({
+        student_id: c.studentId, church_id: church, student_phone: c.studentPhone, parent_name: c.parentName,
+        parent_phone: c.parentPhone, parent2_name: c.parent2Name, parent2_phone: c.parent2Phone, updated_at: new Date().toISOString(),
+      }));
+    },
+    async setConsent(phone, yes) {
+      check(await sb.from("sms_consent").upsert({ church_id: ctx().church.id, phone, opted_in: yes }));
+    },
+    async importContacts(rows, haveConsent) {
+      const church = ctx().church.id;
+      const existing = check(await sb.from("students").select("id, name, student_contacts(*)").eq("church_id", church).eq("active", true)) as Row[];
+      const byName = new Map(existing.map((r) => [r.name.trim().toLowerCase(), r]));
+      let added = 0;
+      let updated = 0;
+      const contacts: Row[] = [];
+      for (const r of rows) {
+        let st = byName.get(r.name.trim().toLowerCase());
+        if (st) updated++;
+        else {
+          st = check(await sb.from("students").insert({ church_id: church, name: r.name.trim(), grade: r.grade }).select("id, name").single()) as Row;
+          byName.set(r.name.trim().toLowerCase(), st);
+          added++;
+        }
+        const old = toContact(st);
+        contacts.push({
+          student_id: st.id, church_id: church, student_phone: r.studentPhone || old.studentPhone,
+          parent_name: r.parentName || old.parentName, parent_phone: r.parentPhone || old.parentPhone,
+          parent2_name: old.parent2Name, parent2_phone: old.parent2Phone, updated_at: new Date().toISOString(),
+        });
+      }
+      if (contacts.length) check(await sb.from("student_contacts").upsert(contacts));
+      if (haveConsent) {
+        const known = check(await sb.from("sms_consent").select("phone").eq("church_id", church)) as Row[];
+        const skip = new Set(known.map((k) => k.phone)); // never overwrite a STOP or an earlier answer
+        const phones = [...new Set(rows.flatMap((r) => [r.studentPhone, r.parentPhone]).filter((p) => p && !skip.has(p)))];
+        if (phones.length) check(await sb.from("sms_consent").insert(phones.map((phone) => ({ church_id: church, phone, opted_in: true }))));
+      }
+      return { added, updated };
+    },
+    async sendText({ body, lists, sendAt }) {
+      const { data, error } = await sb.functions.invoke("sms", { body: { action: "send", churchId: ctx().church.id, body, lists, sendAt } });
+      if (error) throw await fnError(error);
+      return { sendAt: data.sendAt, delayed: !!data.delayed, recipients: data.recipients ?? 0 };
+    },
+    async textPerson(phone, body) {
+      const { error } = await sb.functions.invoke("sms", { body: { action: "send", churchId: ctx().church.id, body, toPhone: phone } });
+      if (error) throw await fnError(error);
+    },
+    async cancelText(tid) {
+      check(await sb.from("sms_messages").update({ status: "canceled" }).eq("id", tid).eq("status", "scheduled"));
+    },
+    async listSentTexts() {
+      const rows = check(
+        await sb.from("sms_messages").select("*").eq("church_id", ctx().church.id).is("to_phone", null).order("send_at", { ascending: false }).limit(50),
+      ) as Row[];
+      return rows.map(toSent);
+    },
+    async listTextThreads() {
+      const church = ctx().church.id;
+      const [inbound, outbound] = await Promise.all([
+        sb.from("sms_inbound").select("from_phone, body, received_at, read").eq("church_id", church).order("received_at", { ascending: false }).limit(1000),
+        sb.from("sms_messages").select("to_phone, body, send_at").eq("church_id", church).not("to_phone", "is", null).order("send_at", { ascending: false }).limit(1000),
+      ]);
+      const threads = new Map<string, TextThread>();
+      for (const r of check(inbound) as Row[]) {
+        const t = threads.get(r.from_phone) ?? { phone: r.from_phone, lastBody: r.body, lastAt: r.received_at, lastFromThem: true, unread: 0 };
+        if (!r.read) t.unread++;
+        threads.set(r.from_phone, t);
+      }
+      for (const r of check(outbound) as Row[]) {
+        const t = threads.get(r.to_phone);
+        if (t && r.send_at > t.lastAt) Object.assign(t, { lastBody: r.body, lastAt: r.send_at, lastFromThem: false });
+      }
+      return [...threads.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+    },
+    async getTextThread(phone) {
+      const church = ctx().church.id;
+      const [inbound, sent] = await Promise.all([
+        sb.from("sms_inbound").select("id, body, received_at").eq("church_id", church).eq("from_phone", phone).limit(500),
+        sb.from("sms_deliveries").select("id, status, sms_messages(body, send_at, to_phone)").eq("church_id", church).eq("phone", phone).limit(500),
+      ]);
+      const lines: TextLine[] = [
+        ...(check(inbound) as Row[]).map((r) => ({ id: r.id, fromThem: true, body: r.body, at: r.received_at })),
+        ...(check(sent) as Row[]).filter((r) => r.sms_messages).map((r) => ({
+          id: r.id, fromThem: false, body: r.sms_messages.body, at: r.sms_messages.send_at, status: r.status,
+        })),
+      ];
+      return lines.sort((a, b) => a.at.localeCompare(b.at));
+    },
+    async markThreadRead(phone) {
+      check(await sb.from("sms_inbound").update({ read: true }).eq("church_id", ctx().church.id).eq("from_phone", phone).eq("read", false));
     },
 
     async summarize(kind, text, context) {

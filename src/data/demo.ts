@@ -1,9 +1,11 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, AttendanceNight, Checkin, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, Student, Win,
+  Api, AttendanceNight, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
+  SmsList, Student, TextLine, TextThread, Win,
 } from "./types";
 import { addDays, COLORS, localDate, nextWeekday } from "../lib/format";
+import { divisionOf, nextSendTime, SMS_LISTS } from "../lib/texting";
 
 interface DemoState {
   version: number;
@@ -17,10 +19,14 @@ interface DemoState {
   progress: { packId: string; memberId: string; opened: boolean; watched: boolean; read: boolean }[];
   students: Student[];
   attendance: AttendanceNight[];
+  contacts: Record<string, Omit<Contact, "studentId" | "name" | "grade">>;
+  consent: Record<string, Consent>;
+  texts: (SentText & { phones: string[] })[];
+  inbound: { id: string; phone: string; body: string; at: string; read: boolean }[];
 }
 
-const KEY = "kinector-demo-v2";
-const VERSION = 2;
+const KEY = "kinector-demo-v3";
+const VERSION = 3;
 const CHURCH = { id: "demo-church", name: "Hope Valley Church", ministry: "Student Ministries" };
 
 const ago = (days: number, hours = 0) => new Date(Date.now() - days * 864e5 - hours * 36e5).toISOString();
@@ -35,7 +41,7 @@ function seed(): DemoState {
     { id: "msg", name: "MS Girls", division: "Middle School", isOpen: false },
   ];
   const m = (mid: string, name: string, role: Role, title: string, groupId: string | null, phone: string, since: string | null): Member => ({
-    id: mid, name, role, title, groupId, phone, servingSince: since, availability: "Every Wednesday", joined: true,
+    id: mid, name, role, title, groupId, phone, servingSince: since, availability: "Every Wednesday", joined: true, canSeeContacts: false,
     color: "",
   });
   const members = [
@@ -157,7 +163,64 @@ function seed(): DemoState {
     }
   }
 
-  return { version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance };
+  // ---- Middle School students (no small group leaders yet) and family phone numbers
+  const ms: [string, string, string][] = [
+    ["Leo Martin", "6", "msb"], ["Jack Rivera", "7", "msb"], ["Henry Cole", "8", "msb"], ["Wyatt Ford", "7", "msb"], ["Asher Reed", "8", "msb"],
+    ["Emily Shaw", "6", "msg"], ["Addie Lane", "7", "msg"], ["Stella Moore", "8", "msg"], ["Lucy Grant", "7", "msg"], ["Hazel Price", "6", "msg"],
+  ];
+  ms.forEach(([name, grade, g], i) => students.push({ id: `st-ms-${i}`, name, grade, leaderMemberId: null, groupId: g }));
+  const contacts: DemoState["contacts"] = {};
+  const consent: DemoState["consent"] = {};
+  students.forEach((st, i) => {
+    const last = st.name.split(" ")[1];
+    const parentFirst = ["Karen", "Mike", "Lisa", "David", "Angela", "Chris", "Rosa", "James", "Tasha", "Brian"][i % 10];
+    const studentPhone = i % 6 === 5 ? "" : `1555${String(7000000 + i * 37).padStart(7, "0")}`; // a few students have no phone
+    const parentPhone = `1555${String(8000000 + i * 41).padStart(7, "0")}`;
+    contacts[st.id] = { studentPhone, parentName: `${parentFirst} ${last}`, parentPhone, parent2Name: "", parent2Phone: "" };
+    if (studentPhone && i % 9 !== 4) consent[studentPhone] = "yes";
+    if (i % 11 !== 7) consent[parentPhone] = "yes";
+  });
+  const ava = students.find((x) => x.name === "Ava Thompson")!;
+  consent[contacts[ava.id].parentPhone] = "stopped";
+  const jakeParent = contacts["st-mar-0"].parentPhone;
+  const ethan = contacts["st-mar-1"].studentPhone;
+
+  const texts: DemoState["texts"] = [];
+  const sent = (days: number, hour: number, body: string, lists: SmsList[], extra: Partial<SentText> = {}) => {
+    const at = new Date(Date.now() - days * 864e5);
+    at.setHours(hour, 0, 0, 0);
+    const phones = audience(students, groups, contacts, consent, lists).filter((a) => a.ok).map((a) => a.phone);
+    texts.push({
+      id: id("tx"), body, lists, toPhone: null, sendAt: at.toISOString(), status: "sent", recipients: phones.length,
+      delivered: Math.max(0, phones.length - 1), failed: phones.length ? 1 : 0, sentByMemberId: "kev", phones, ...extra,
+    });
+  };
+  sent(2, 17, "Winter Retreat sign-ups close Friday. Sign up at the church office or on the website. Questions? Reply here.", ["hs_parents"]);
+  sent(8, 16, "Christmas party next Wednesday! Bring a friend and a white elephant gift under $10.", ["hs_students", "ms_students"]);
+  const inbound: DemoState["inbound"] = [
+    { id: id("in"), phone: jakeParent, body: "Thanks! Does Jake need spending money for the retreat, or are meals covered?", at: ago(1, 2), read: false },
+    { id: id("in"), phone: ethan, body: "can i bring my cousin wednesday? hes visiting", at: ago(0, 3), read: false },
+  ];
+
+  return { version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance, contacts, consent, texts, inbound };
+}
+
+/** Everyone on the chosen lists, once per phone number (same rule as the database). */
+function audience(students: Student[], groups: Group[], contacts: DemoState["contacts"], consent: DemoState["consent"], lists: SmsList[]) {
+  const seen = new Map<string, { phone: string; list: SmsList; ok: boolean; optedOut: boolean }>();
+  for (const st of students) {
+    const c = contacts[st.id];
+    const div = divisionOf(st.grade, groups.find((g) => g.id === st.groupId)?.division);
+    if (!c || !div) continue;
+    const add = (phone: string, list: SmsList) => {
+      if (!phone || !lists.includes(list) || seen.has(phone)) return;
+      seen.set(phone, { phone, list, ok: consent[phone] === "yes", optedOut: consent[phone] === "stopped" });
+    };
+    add(c.studentPhone, `${div}_students`);
+    add(c.parentPhone, `${div}_parents`);
+    add(c.parent2Phone, `${div}_parents`);
+  }
+  return [...seen.values()];
 }
 
 function load(): DemoState {
@@ -188,6 +251,9 @@ const me = (): Member => {
   return m;
 };
 const isOversight = (r: Role) => r !== "leader";
+const staffOnly = () => {
+  if (!["admin", "staff"].includes(me().role)) throw new Error("Only staff can see texts and family phone numbers.");
+};
 const canSeeNotes = (viewer: Member, target: Member) =>
   viewer.role === "admin" || viewer.role === "staff" ||
   (viewer.role === "coordinator" && target.role === "leader" && target.groupId !== null && target.groupId === viewer.groupId);
@@ -250,7 +316,7 @@ export const demoApi: Api = {
     if (state.members.some((m) => m.phone === inv.phone)) throw new Error("Someone with that number is already on the team.");
     const m: Member = {
       id: id("m"), name: inv.name, phone: inv.phone, role: inv.role, title: inv.title, groupId: inv.groupId,
-      color: COLORS[state.members.length % COLORS.length], availability: "", servingSince: null, joined: false,
+      color: COLORS[state.members.length % COLORS.length], availability: "", servingSince: null, joined: false, canSeeContacts: false,
     };
     state.members.push(m);
     save();
@@ -388,6 +454,130 @@ export const demoApi: Api = {
     if (!isOversight(viewer.role) && night.leaderMemberId !== viewer.id) throw new Error("You can take attendance for your own group.");
     state.attendance = state.attendance.filter((a) => !(a.leaderMemberId === night.leaderMemberId && a.date === night.date));
     state.attendance.push(night);
+    save();
+  },
+
+  async textingReady() {
+    return wait({ ready: true, number: "15555550110" });
+  },
+  async smsLists() {
+    staffOnly();
+    return wait(SMS_LISTS.map((list) => {
+      const a = audience(state.students, state.groups, state.contacts, state.consent, [list]);
+      return { list, total: a.length, ready: a.filter((x) => x.ok).length, optedOut: a.filter((x) => x.optedOut).length };
+    }));
+  },
+  async listContacts() {
+    const viewer = me();
+    const blank = { studentPhone: "", parentName: "", parentPhone: "", parent2Name: "", parent2Phone: "" };
+    const visible = state.students.filter((st) =>
+      viewer.role === "admin" || viewer.role === "staff" ||
+      (viewer.role === "coordinator" && viewer.groupId !== null && st.groupId === viewer.groupId && !!state.contacts[st.id]) ||
+      (viewer.role === "leader" && viewer.canSeeContacts && st.leaderMemberId === viewer.id && !!state.contacts[st.id]));
+    return wait(visible.map((st) => ({ studentId: st.id, name: st.name, grade: st.grade, ...blank, ...state.contacts[st.id] }))
+      .sort((a, b) => a.name.localeCompare(b.name)));
+  },
+  async setContactAccess(memberId, on) {
+    staffOnly();
+    const m = state.members.find((x) => x.id === memberId);
+    if (m) m.canSeeContacts = on;
+    save();
+  },
+  async consents() {
+    if (!["admin", "staff"].includes(me().role)) return wait({});
+    return wait(state.consent);
+  },
+  async saveContact({ studentId, name, grade, ...c }) {
+    staffOnly();
+    const st = state.students.find((x) => x.id === studentId);
+    if (!st) throw new Error("Student not found.");
+    Object.assign(st, { name, grade });
+    state.contacts[studentId] = c;
+    save();
+  },
+  async setConsent(phone, yes) {
+    staffOnly();
+    if (state.consent[phone] === "stopped" && yes) throw new Error("This number texted STOP. Only they can turn texts back on, by texting START.");
+    state.consent[phone] = yes ? "yes" : "no";
+    save();
+  },
+  async importContacts(rows, haveConsent) {
+    staffOnly();
+    let added = 0;
+    let updated = 0;
+    for (const r of rows) {
+      let st = state.students.find((x) => x.name.toLowerCase() === r.name.trim().toLowerCase());
+      if (st) updated++;
+      else {
+        st = { id: id("st"), name: r.name.trim(), grade: r.grade, leaderMemberId: null, groupId: null };
+        state.students.push(st);
+        added++;
+      }
+      const old = state.contacts[st.id] ?? { studentPhone: "", parentName: "", parentPhone: "", parent2Name: "", parent2Phone: "" };
+      state.contacts[st.id] = { ...old, studentPhone: r.studentPhone || old.studentPhone, parentName: r.parentName || old.parentName, parentPhone: r.parentPhone || old.parentPhone };
+      if (haveConsent) for (const p of [r.studentPhone, r.parentPhone]) if (p && !state.consent[p]) state.consent[p] = "yes";
+    }
+    save();
+    return wait({ added, updated });
+  },
+  async sendText({ body, lists, sendAt }) {
+    staffOnly();
+    if (!body.trim() || !lists.length) throw new Error("Write a message and pick who it goes to.");
+    const asked = sendAt ? new Date(sendAt) : new Date();
+    const at = nextSendTime(asked);
+    const due = at.getTime() <= Date.now() + 30_000;
+    const phones = audience(state.students, state.groups, state.contacts, state.consent, lists).filter((a) => a.ok).map((a) => a.phone);
+    state.texts.push({
+      id: id("tx"), body: body.trim(), lists, toPhone: null, sendAt: at.toISOString(), status: due ? "sent" : "scheduled",
+      recipients: due ? phones.length : 0, delivered: due ? phones.length : 0, failed: 0, sentByMemberId: me().id, phones: due ? phones : [],
+    });
+    save();
+    return wait({ sendAt: at.toISOString(), delayed: at.getTime() !== asked.getTime(), recipients: phones.length });
+  },
+  async textPerson(phone, body) {
+    staffOnly();
+    if (state.consent[phone] === "stopped") throw new Error("This number texted STOP, so it can't get texts until they text START.");
+    state.texts.push({
+      id: id("tx"), body: body.trim(), lists: [], toPhone: phone, sendAt: new Date().toISOString(), status: "sent",
+      recipients: 1, delivered: 1, failed: 0, sentByMemberId: me().id, phones: [phone],
+    });
+    save();
+  },
+  async cancelText(tid) {
+    staffOnly();
+    const t = state.texts.find((x) => x.id === tid && x.status === "scheduled");
+    if (t) t.status = "canceled";
+    save();
+  },
+  async listSentTexts() {
+    staffOnly();
+    return wait(state.texts.filter((t) => !t.toPhone).map(({ phones: _p, ...t }) => t).sort((a, b) => b.sendAt.localeCompare(a.sendAt)));
+  },
+  async listTextThreads() {
+    staffOnly();
+    const threads = new Map<string, TextThread>();
+    for (const m of [...state.inbound].sort((a, b) => b.at.localeCompare(a.at))) {
+      const t = threads.get(m.phone) ?? { phone: m.phone, lastBody: m.body, lastAt: m.at, lastFromThem: true, unread: 0 };
+      if (!m.read) t.unread++;
+      threads.set(m.phone, t);
+    }
+    for (const x of state.texts) {
+      const t = x.toPhone ? threads.get(x.toPhone) : undefined;
+      if (t && x.sendAt > t.lastAt) Object.assign(t, { lastBody: x.body, lastAt: x.sendAt, lastFromThem: false });
+    }
+    return wait([...threads.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt)));
+  },
+  async getTextThread(phone) {
+    staffOnly();
+    const lines: TextLine[] = [
+      ...state.inbound.filter((m) => m.phone === phone).map((m) => ({ id: m.id, fromThem: true, body: m.body, at: m.at })),
+      ...state.texts.filter((x) => x.status === "sent" && x.phones.includes(phone)).map((x) => ({ id: x.id, fromThem: false, body: x.body, at: x.sendAt, status: "delivered" })),
+    ];
+    return wait(lines.sort((a, b) => a.at.localeCompare(b.at)));
+  },
+  async markThreadRead(phone) {
+    staffOnly();
+    state.inbound.forEach((m) => { if (m.phone === phone) m.read = true; });
     save();
   },
 

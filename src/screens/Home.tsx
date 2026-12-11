@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMe } from "../auth/AuthProvider";
 import { useAttendanceSince, useLastConnected, useMembers, usePackProgress, usePacks, useProblems, useWins } from "../data/hooks";
-import { addDays, dayLabel, daysSince, firstName, greeting, isOversight, localDate, relTime, whenLabel } from "../lib/format";
+import { addDays, dayLabel, daysSince, firstName, greeting, isOversight, isStaff, localDate, relTime, whenLabel } from "../lib/format";
 import { currentPack, missingStreak, weeklyTotals } from "../lib/week";
 import type { Member, Pack } from "../data";
 import { useStudents } from "../data/hooks";
@@ -11,6 +11,7 @@ import { Icon } from "../components/Icon";
 import { RaiseProblemSheet, ShareWinSheet } from "../voice/flows";
 import { WinCard } from "./Wins";
 import { visibleLeaders } from "./Leaders";
+import { useUnreadTexts } from "./Texts";
 
 export function Home() {
   const { member } = useMe();
@@ -71,6 +72,8 @@ function StaffHome() {
           {lastT && prevT ? <em style={{ color: lastT.total >= prevT.total ? "var(--grn)" : "var(--red)" }}>{lastT.total >= prevT.total ? "+" : ""}{lastT.total - prevT.total} from the week before</em> : <em className="meta">no data yet</em>}</Link>
       </div>
 
+      {isStaff(member.role) && <TextsCard />}
+
       <h2>Leaders to connect with <Link className="link" to="/leaders">All leaders</Link></h2>
       <div className="list">
         {need.length ? need.slice(0, 5).map(({ m }) => (
@@ -103,6 +106,20 @@ function StaffHome() {
         </>
       )}
     </>
+  );
+}
+
+function TextsCard() {
+  const unread = useUnreadTexts();
+  return (
+    <Link className="card tap" style={{ marginTop: 10 }} to="/texts">
+      <div className="row">
+        <span style={{ color: "var(--priText)" }}><Icon name="sms" size={26} /></span>
+        <div className="grow"><div className="ttl">Text students or parents</div>
+          <div className="meta">{unread ? `${unread} new ${unread === 1 ? "reply" : "replies"}` : "MS and HS students, MS and HS parents"}</div></div>
+        {unread ? <span className="badge b-o">{unread}</span> : <Icon name="chev" size={18} />}
+      </div>
+    </Link>
   );
 }
 

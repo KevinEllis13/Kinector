@@ -8,7 +8,7 @@ import { ErrorNote } from "../components/bits";
 import { SaidFooter, VoiceSheet, type ReviewProps } from "./VoiceSheet";
 import { cleanCheckin, cleanProblem, cleanText } from "./shapes";
 
-function Field({ id, label, value, onChange, multiline }: { id: string; label: string; value: string; onChange: (v: string) => void; multiline?: boolean }) {
+export function Field({ id, label, value, onChange, multiline }: { id: string; label: string; value: string; onChange: (v: string) => void; multiline?: boolean }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -160,6 +160,28 @@ function ReplyReview({ said, ai, aiNote, problemId, onDone }: ReviewProps & { pr
         onClick={() => send.mutate(undefined, { onSuccess: onDone })}>
         {send.isPending ? "Sending…" : "Send"}
       </button>
+    </>
+  );
+}
+
+/* ---------------- Say a message, then drop it into a text box ---------------- */
+
+export function SayItSheet({ title, hint, onUse, onClose }: { title: string; hint: string; onUse: (text: string) => void; onClose: () => void }) {
+  return (
+    <VoiceSheet
+      kind="chat" title={title} hint={hint} onClose={onClose}
+      review={(r) => <SayItReview {...r} onUse={(t) => { onUse(t); onClose(); }} />}
+    />
+  );
+}
+
+function SayItReview({ said, ai, aiNote, onUse }: ReviewProps & { onUse: (text: string) => void }) {
+  const [text, setText] = useState(() => cleanText(ai, said).text);
+  return (
+    <>
+      <Field id="say-text" label="Message" value={text} onChange={setText} multiline />
+      <SaidFooter said={said} aiNote={aiNote} />
+      <button className="btn full" style={{ marginTop: 12 }} disabled={!text.trim()} onClick={() => onUse(text.trim())}>Use this</button>
     </>
   );
 }

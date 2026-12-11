@@ -14,6 +14,7 @@ end $$;
 
 \ir ../migrations/20261211000000_foundation.sql
 \ir ../migrations/20261211010000_packs_attendance.sql
+\ir ../migrations/20261211020000_texts.sql
 
 grant usage on schema public, auth to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
@@ -197,6 +198,82 @@ do $$ begin assert (select count(*) from public.attendance) = 0 and (select coun
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 do $$ begin assert (select count(*) from public.attendance) = 1, 'staff see all attendance'; end $$;
 
+-- ---- Group texts: staff only, and STOP always wins ----------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); -- Kev adds phone numbers
+insert into public.student_contacts (student_id, church_id, student_phone, parent_name, parent_phone, parent2_phone)
+select id, church_id, '1555100000' || row_number() over (order by name), 'Parent', '15552000001', '' from public.students where name in ('Jake', 'Noah');
+insert into public.sms_consent (church_id, phone, opted_in) select id, '15551000001', true from public.churches;
+insert into public.sms_consent (church_id, phone, opted_in) select id, '15552000001', true from public.churches;
+do $$ begin
+  assert (select count(*) from public.sms_audience((select id from public.churches), array['hs_parents']) where phone = '15552000001') = 1, 'two kids, one parent: one text';
+  assert (select count(*) from public.sms_audience((select id from public.churches), array['hs_students'])) = 2, 'both students listed';
+  assert (select count(*) from public.sms_audience((select id from public.churches), array['hs_students']) where ok) = 1, 'only students with permission get it';
+  assert (select count(*) from public.sms_audience((select id from public.churches), array['ms_students'])) = 0, 'HS kids not on MS list';
+end $$;
+insert into public.sms_messages (church_id, body, lists, sent_by)
+select id, 'Retreat sign-ups close Friday', array['hs_parents'], public.my_member_id(id) from public.churches;
+
+insert into public.students (church_id, leader_member_id, name)
+select church_id, id, 'Ella' from public.members where name = 'Hannah';
+insert into public.student_contacts (student_id, church_id, parent_phone)
+select id, church_id, '15552000099' from public.students where name = 'Ella';
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- Sam (HS Boys coordinator): his group's numbers only, no texts
+do $$ begin
+  assert (select count(*) from public.student_contacts) = 2, 'coordinator sees numbers for his group only';
+  begin
+    update public.members set can_see_contacts = true where name = 'Marcus';
+  exception when insufficient_privilege then null; end;
+  assert not (select can_see_contacts from public.members where name = 'Marcus'), 'coordinator approved a leader for numbers';
+  assert (select count(*) from public.sms_messages) = 0, 'coordinator cannot see texts';
+  assert (select count(*) from public.sms_consent) = 0, 'coordinator cannot see permissions';
+  assert (select count(*) from public.sms_audience((select id from public.churches), array['hs_parents']) where ok) = 0, 'coordinator cannot see permissions through the audience';
+end $$;
+do $$ begin
+  begin
+    insert into public.sms_messages (church_id, body, lists, sent_by)
+    select church_id, 'hi', array['hs_students'], id from public.members where name = 'Sam';
+    assert false, 'coordinator sent a group text';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus (leader) neither
+do $$ begin
+  assert (select count(*) from public.student_contacts) = 0, 'leader cannot see phone numbers';
+  assert (select count(*) from public.sms_inbound) = 0, 'leader cannot read replies';
+  begin
+    update public.members set can_see_contacts = true where name = 'Marcus';
+  exception when insufficient_privilege then null; end;
+  assert not (select can_see_contacts from public.members where name = 'Marcus'), 'leader approved himself';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.members set can_see_contacts = true where name = 'Marcus';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin assert (select count(*) from public.student_contacts) = 2, 'approved leader sees his own students'' numbers'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin assert (select count(*) from public.student_contacts) = 0, 'unapproved leader sees none'; end $$;
+
+-- The webhook (no signed-in user) records a STOP; staff cannot turn it back on
+reset role;
+select set_config('test.uid', '', false);
+update public.sms_consent set opted_in = false, source = 'reply' where phone = '15552000001';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  begin
+    update public.sms_consent set opted_in = true where phone = '15552000001';
+    assert false, 'staff overrode a STOP';
+  exception when insufficient_privilege then null; end;
+  assert (select count(*) from public.sms_audience((select id from public.churches), array['hs_parents']) where ok) = 0, 'opted-out parent gets nothing';
+  assert (select opted_out from public.sms_audience((select id from public.churches), array['hs_parents']) where phone = '15552000001'), 'shown as opted out';
+end $$;
+-- Staff can cancel a scheduled text but cannot mark it sent
+do $$ begin
+  update public.sms_messages set status = 'sent';
+  assert (select status from public.sms_messages) = 'scheduled', 'staff cannot mark a text sent';
+exception when insufficient_privilege or check_violation then null; end $$;
+update public.sms_messages set status = 'canceled';
+do $$ begin assert (select status from public.sms_messages) = 'canceled', 'staff can cancel'; end $$;
+
 -- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Other Church', 'Youth', 'Pat') is not null as other_church_created;
@@ -208,6 +285,8 @@ do $$ begin
   assert (select count(*) from public.checkins) = 0, 'other church sees no notes';
   assert (select count(*) from public.packs) = 0, 'other church sees no packs';
   assert (select count(*) from public.students) = 0, 'other church sees no students';
+  assert (select count(*) from public.student_contacts) = 0, 'other church sees no numbers';
+  assert (select count(*) from public.sms_messages) = 0, 'other church sees no texts';
 end $$;
 
 -- Someone with no invite claims nothing

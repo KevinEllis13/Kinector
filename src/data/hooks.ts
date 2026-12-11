@@ -43,3 +43,28 @@ export const usePacks = () => useQuery({ queryKey: packKeys.packs, queryFn: api.
 export const usePackProgress = (id: string) => useQuery({ queryKey: packKeys.progress(id), queryFn: () => api.packProgress(id) });
 export const useStudents = () => useQuery({ queryKey: attKeys.students, queryFn: api.listStudents });
 export const useAttendanceSince = (date: string) => useQuery({ queryKey: attKeys.since(date), queryFn: () => api.attendanceSince(date) });
+
+export const textKeys = {
+  ready: ["textingReady"] as const, lists: ["smsLists"] as const, contacts: ["contacts"] as const, consents: ["consents"] as const,
+  sent: ["sentTexts"] as const, threads: ["textThreads"] as const, thread: (p: string) => ["textThread", p] as const,
+};
+export const useTextingReady = () => useQuery({ queryKey: textKeys.ready, queryFn: api.textingReady });
+export const useSmsLists = () => useQuery({ queryKey: textKeys.lists, queryFn: api.smsLists });
+export const useContacts = () => useQuery({ queryKey: textKeys.contacts, queryFn: api.listContacts });
+export const useConsents = () => useQuery({ queryKey: textKeys.consents, queryFn: api.consents });
+export const useSentTexts = () => useQuery({ queryKey: textKeys.sent, queryFn: api.listSentTexts });
+export const useTextThreads = () => useQuery({ queryKey: textKeys.threads, queryFn: api.listTextThreads, refetchInterval: 30_000 });
+export const useTextThread = (p: string) => useQuery({ queryKey: textKeys.thread(p), queryFn: () => api.getTextThread(p), refetchInterval: 15_000 });
+
+/** Who a phone number belongs to, from the family contact list. */
+export function usePhoneBook() {
+  const { data } = useContacts();
+  const book = new Map<string, { name: string; about: string; studentId: string }>();
+  for (const c of data ?? []) {
+    const first = c.name.split(/\s+/)[0];
+    if (c.studentPhone) book.set(c.studentPhone, { name: c.name, about: `Student · grade ${c.grade || "?"}`, studentId: c.studentId });
+    if (c.parentPhone && !book.has(c.parentPhone)) book.set(c.parentPhone, { name: c.parentName || "Parent", about: `${first}'s parent`, studentId: c.studentId });
+    if (c.parent2Phone && !book.has(c.parent2Phone)) book.set(c.parent2Phone, { name: c.parent2Name || "Parent", about: `${first}'s parent`, studentId: c.studentId });
+  }
+  return book;
+}
