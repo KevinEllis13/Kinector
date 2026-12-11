@@ -1,3 +1,4 @@
+import { PhotoButtons } from "../photos/ProfilePhoto";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth, useFeatures, useMe, useWords } from "../auth/AuthProvider";
@@ -85,6 +86,7 @@ export function Profile() {
         <Avatar m={member} size="lg" />
         <div className="ttl">{member.name}</div>
         <div className="meta">{ROLE_LABEL[member.role]}{group ? ` · ${group}` : ""}</div>
+        <PhotoButtons m={member} mine onSaved={(m) => me && setMe({ ...me, member: m })} />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: () => toast("Profile saved") }); }}>
         <div className="field"><label htmlFor="pf-name">Name</label>

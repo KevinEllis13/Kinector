@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PhotoButtons } from "../photos/ProfilePhoto";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMe } from "../auth/AuthProvider";
 import { api, type Member, type Role } from "../data";
@@ -133,10 +134,12 @@ export function LeaderProfile() {
   const last = useLastConnected();
   const notes = useCheckins(id);
   const [logging, setLogging] = useState(false);
+  const me = useMe();
   if (members.isLoading) return <Loading />;
   const p = members.data?.find((m) => m.id === id);
   if (!p) return <><BackButton to="/leaders" /><p className="empty">This person isn't on the team.</p></>;
   const group = groups.data?.find((g) => g.id === p.groupId)?.name ?? "";
+  const canSetPhoto = me.member.role === "admin" || (isStaff(me.member.role) && p.role !== "admin");
 
   return (
     <>
@@ -145,6 +148,7 @@ export function LeaderProfile() {
         <Avatar m={p} size="lg" />
         <h1 style={{ fontSize: 22 }}>{p.name}</h1>
         <div className="meta">{ROLE_LABEL[p.role]}{p.title ? ` · ${p.title}` : ""}</div>
+        {canSetPhoto && <PhotoButtons m={p} />}
         <div style={{ marginTop: 8 }}>Last connected <LastBadge iso={last.data?.[p.id]} /></div>
       </div>
       <div className="card">

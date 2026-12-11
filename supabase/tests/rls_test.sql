@@ -32,6 +32,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211100000_features.sql
 \ir ../migrations/20261211110000_table_access.sql
 \ir ../migrations/20261211120000_plans.sql
+\ir ../migrations/20261211130000_profile_photos.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -460,7 +461,26 @@ do $$ begin
   assert (select plan from public.churches where name = 'Hope Valley Church') = 'free', 'plan stays free';
 end $$;
 
--- A second church sees nothing from the first
+-- Profile photos: people set their own, staff set anyone's, leaders can't set others'
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+update public.members set photo = church_id::text || '/people/11111111-1111-1111-1111-111111111111.jpg' where name = 'Marcus';
+update public.members set photo = church_id::text || '/people/22222222-2222-2222-2222-222222222222.jpg' where name = 'Hannah';
+do $$ begin
+  assert (select photo from public.members where name = 'Marcus') like '%/people/1111%', 'leader sets own photo';
+  assert (select photo from public.members where name = 'Hannah') is null, 'leader cannot set someone else''s photo';
+  assert public.can_see_photo((select photo from public.members where name = 'Marcus')), 'team sees profile photos';
+  assert public.can_add_photo((select church_id::text from public.members where name = 'Marcus') || '/people/33333333-3333-3333-3333-333333333333.jpg'), 'member can upload a profile photo';
+  begin
+    update public.members set photo = 'elsewhere/people/x.jpg' where name = 'Marcus';
+    raise exception 'bad path saved';
+  exception when raise_exception then
+    if sqlerrm = 'bad path saved' then raise; end if;
+  end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.members set photo = church_id::text || '/people/22222222-2222-2222-2222-222222222222.jpg' where name = 'Hannah';
+do $$ begin assert (select photo from public.members where name = 'Hannah') is not null, 'staff set a leader''s photo'; end $$;
+
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Lakeside Tigers', 'Basketball', 'Pat', 'sports') is not null as other_church_created;
 do $$ begin
@@ -482,6 +502,7 @@ do $$ begin
   assert (select count(*) from public.goal_updates) = 0, 'other church sees no goal progress';
   assert (select count(*) from public.pack_questions) = 0, 'other church sees no questions';
   assert (select count(*) from public.focus_items) = 0, 'other church sees no focus';
+  assert not public.can_see_photo((select '00000000-0000-0000-0000-000000000000/people/11111111-1111-1111-1111-111111111111.jpg')), 'no stray photos';
 end $$;
 
 -- Someone with no invite claims nothing

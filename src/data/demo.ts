@@ -385,6 +385,22 @@ const canSeeChat = (viewer: Member, c: DemoState["chats"][number]) =>
   (c.kind === "direct" && !!c.pair?.includes(viewer.id));
 
 const demoPhotos = new Map<string, string>();
+/** Demo photos are kept on this device as data links. */
+async function keepPhoto(kind: string, photo: Blob): Promise<string> {
+  const path = `demo/${kind}/${id("ph")}.jpg`;
+  const url = await new Promise<string>((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.readAsDataURL(photo);
+  });
+  demoPhotos.set(path, url);
+  try {
+    localStorage.setItem(`kinector-photo:${path}`, url);
+  } catch {
+    /* storage full: keep it for this visit only */
+  }
+  return path;
+}
 
 const DEMO_ROLE: Record<"staff" | "coordinator" | "leader", string> = { staff: "kev", coordinator: "sam", leader: "mar" };
 
@@ -875,21 +891,14 @@ export const demoApi: Api = {
     return () => {}; // the demo refreshes on a timer instead
   },
 
-  async uploadPhoto(kind, photo) {
-    const path = `demo/${kind}/${id("ph")}.jpg`;
-    const url = await new Promise<string>((resolve) => {
-      const r = new FileReader();
-      r.onload = () => resolve(String(r.result));
-      r.readAsDataURL(photo);
-    });
-    demoPhotos.set(path, url);
-    try {
-      localStorage.setItem(`kinector-photo:${path}`, url);
-    } catch {
-      /* storage full: keep it for this visit only */
-    }
-    return path;
+  async setPhoto(memberId, photo) {
+    const m = state.members.find((x) => x.id === memberId);
+    if (!m) throw new Error("This person isn't on the team.");
+    m.photo = photo ? await keepPhoto("people", photo) : null;
+    save();
+    return wait({ ...m });
   },
+  uploadPhoto: (kind, photo) => keepPhoto(kind, photo),
   async photoUrls(paths) {
     const out: Record<string, string> = {};
     for (const p of paths) {

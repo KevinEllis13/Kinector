@@ -40,6 +40,7 @@ export interface Member {
   servingSince: string | null; // YYYY-MM-DD
   joined: boolean; // has signed in at least once
   canSeeContacts: boolean; // staff let this leader see their students' family numbers
+  photo?: string | null; // storage path of their profile photo
 }
 
 export interface Me {
@@ -354,7 +355,9 @@ export interface Api {
   postWin(body: string, photos?: string[]): Promise<void>;
 
   // Photos (already blurred on the phone)
-  uploadPhoto(kind: "problems" | "wins", photo: Blob): Promise<string>;
+  uploadPhoto(kind: "problems" | "wins" | "people", photo: Blob): Promise<string>;
+  /** Set or remove someone's profile photo (yourself, or anyone if you're staff). */
+  setPhoto(memberId: string, photo: Blob | null): Promise<Member>;
   photoUrls(paths: string[]): Promise<Record<string, string>>;
   toggleCheer(winId: string): Promise<void>;
 

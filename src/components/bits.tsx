@@ -1,14 +1,28 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../data";
 import type { Member, ProblemStatus } from "../data";
 import { daysSince, initials } from "../lib/format";
 import { Icon } from "./Icon";
 
-export function Avatar({ m, size }: { m: Pick<Member, "name" | "color"> | undefined; size?: "lg" | "sm" }) {
+/** A signed link to a profile photo, cached for most of the hour the link lasts. */
+function usePhotoUrl(path: string | null | undefined) {
+  return useQuery({
+    queryKey: ["photo", path],
+    queryFn: async () => (await api.photoUrls([path!]))[path!] ?? null,
+    enabled: !!path,
+    staleTime: 50 * 60_000,
+  }).data;
+}
+
+export function Avatar({ m, size }: { m: (Pick<Member, "name" | "color"> & { photo?: string | null }) | undefined; size?: "lg" | "sm" }) {
+  const url = usePhotoUrl(m?.photo);
   const style: React.CSSProperties = { background: m?.color ?? "var(--mute)" };
+  if (url) Object.assign(style, { backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "center" });
   if (size === "sm") Object.assign(style, { width: 34, height: 34, fontSize: 13, border: "2px solid #fff" });
   if (size === "lg") Object.assign(style, { margin: "0 auto 8px" });
-  return <div className={`av ${size === "lg" ? "lg" : ""}`} style={style} aria-hidden="true">{initials(m?.name ?? "?")}</div>;
+  return <div className={`av ${size === "lg" ? "lg" : ""}`} style={style} aria-hidden="true">{url ? null : initials(m?.name ?? "?")}</div>;
 }
 
 /** Green under 14 days, yellow 14 to 30, red over 30. */

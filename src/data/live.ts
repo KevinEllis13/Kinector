@@ -13,7 +13,7 @@ type Row = Record<string, any>;
 const toMember = (r: Row): Member => ({
   id: r.id, name: r.name, phone: r.phone, role: r.role, title: r.title ?? "", groupId: r.group_id,
   color: r.color, availability: r.availability ?? "", servingSince: r.serving_since, joined: !!r.user_id,
-  canSeeContacts: !!r.can_see_contacts,
+  canSeeContacts: !!r.can_see_contacts, photo: r.photo ?? null,
 });
 
 const toProblem = (r: Row): Problem => ({
@@ -229,6 +229,17 @@ export function liveApi(sb: SupabaseClient): Api {
       const path = `${ctx().church.id}/${kind}/${crypto.randomUUID()}.jpg`;
       check(await sb.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", upsert: false }));
       return path;
+    },
+    async setPhoto(memberId, photo) {
+      let path: string | null = null;
+      if (photo) {
+        path = `${ctx().church.id}/people/${crypto.randomUUID()}.jpg`;
+        check(await sb.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", upsert: false }));
+      }
+      const row = check(await sb.from("members").update({ photo: path }).eq("id", memberId).select().single()) as Row;
+      const m = toMember(row);
+      if (memberId === ctx().member.id) me = { ...ctx(), member: m };
+      return m;
     },
     async photoUrls(paths) {
       if (!paths.length) return {};
