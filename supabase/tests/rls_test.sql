@@ -36,6 +36,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211140000_text_allowance.sql
 \ir ../migrations/20261211150000_push.sql
 \ir ../migrations/20261211160000_owner.sql
+\ir ../migrations/20261211170000_billing.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -574,6 +575,16 @@ do $$ begin
   assert (select count(*) from public.pack_questions) = 0, 'other church sees no questions';
   assert (select count(*) from public.focus_items) = 0, 'other church sees no focus';
   assert not public.can_see_photo((select '00000000-0000-0000-0000-000000000000/people/11111111-1111-1111-1111-111111111111.jpg')), 'no stray photos';
+end $$;
+
+-- Billing: only Stripe (the server) can change billing details
+do $$ begin
+  begin
+    update public.churches set billing_status = 'active', stripe_subscription = 'sub_fake';
+    raise exception 'admin faked billing';
+  exception when raise_exception then
+    if sqlerrm = 'admin faked billing' then raise; end if;
+  end;
 end $$;
 
 -- Owner console: Kinector's owner approves teams and answers help; nobody else can

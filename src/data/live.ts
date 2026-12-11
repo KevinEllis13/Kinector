@@ -85,14 +85,16 @@ export function liveApi(sb: SupabaseClient): Api {
     const row = rows?.[0];
     if (!row) return (me = null);
     // "status" arrives with the owner-console update; until it's run, every team counts as approved.
-    const withStatus = await sb.from("churches").select("id, name, org_type, features, plan, founding, status, ministries(name)").eq("id", row.church_id).single();
+    let withStatus = await sb.from("churches").select("id, name, org_type, features, plan, founding, status, billing_status, billing_period, paid_until, stripe_customer, ministries(name)").eq("id", row.church_id).single();
+    if (withStatus.error) withStatus = await sb.from("churches").select("id, name, org_type, features, plan, founding, status, ministries(name)").eq("id", row.church_id).single();
     const church = (withStatus.error
       ? check(await sb.from("churches").select("id, name, org_type, features, plan, founding, ministries(name)").eq("id", row.church_id).single())
       : withStatus.data) as Row;
     const owner = await sb.rpc("is_owner");
     me = {
       member: toMember(row),
-      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church", features: church.features ?? {}, plan: church.plan ?? "free", founding: !!church.founding, status: church.status ?? "approved" },
+      church: { id: church.id, name: church.name, ministry: church.ministries?.[0]?.name ?? "Team", type: church.org_type ?? "church", features: church.features ?? {}, plan: church.plan ?? "free", founding: !!church.founding, status: church.status ?? "approved",
+        billing: { status: church.billing_status ?? "none", period: church.billing_period ?? null, paidUntil: church.paid_until ?? null, customer: !!church.stripe_customer } },
       isOwner: owner.data === true,
     };
     return me;
@@ -633,6 +635,16 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async setHelpStatus(id, status) {
       check(await sb.from("help_requests").update({ status }).eq("id", id));
+    },
+    async startCheckout({ plan, period, perPerson }) {
+      const { data, error } = await sb.functions.invoke("billing", { body: { action: "checkout", plan, period, perPerson } });
+      if (error) throw await fnError(error);
+      return data.url as string;
+    },
+    async billingPortal() {
+      const { data, error } = await sb.functions.invoke("billing", { body: { action: "portal" } });
+      if (error) throw await fnError(error);
+      return data.url as string;
     },
     async ownerTeams() {
       const rows = check(await sb.rpc("owner_teams")) as Row[];

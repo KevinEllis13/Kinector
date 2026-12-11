@@ -16,6 +16,7 @@ export interface Church {
   plan?: Plan; // missing = free
   founding?: boolean; // founding teams get half off
   status?: TeamStatus; // missing = approved
+  billing?: { status: "none" | "active" | "past_due" | "canceled"; period: "month" | "year" | null; paidUntil: string | null; customer: boolean };
 }
 
 export type TeamStatus = "pending" | "approved" | "declined";
@@ -500,6 +501,10 @@ export interface Api {
   askHelp(body: string): Promise<void>;
   replyHelp(id: string, body: string): Promise<void>;
   setHelpStatus(id: string, status: HelpStatus): Promise<void>;
+
+  // Billing (main admin): pay on Stripe's own pages; returns the page to open
+  startCheckout(input: { plan: Plan; period: "month" | "year"; perPerson?: boolean }): Promise<string>;
+  billingPortal(): Promise<string>;
 
   // Owner console (Kinector's owner only)
   ownerTeams(): Promise<OwnerTeam[]>;

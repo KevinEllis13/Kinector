@@ -980,6 +980,12 @@ export const demoApi: Api = {
     save();
     await wait(null);
   },
+  async startCheckout() {
+    throw new Error("Paying works in the real app. This is the demo, so nothing is charged.");
+  },
+  async billingPortal() {
+    throw new Error("Billing works in the real app. This is the demo.");
+  },
   async ownerTeams() {
     ownerOnly();
     return wait([...state.teams].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt.localeCompare(a.createdAt)));
