@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useMe } from "../auth/AuthProvider";
+import { api, type Member, type Role } from "../data";
+import { keys, useAction, useCheckins, useGroups, useLastConnected, useMembers } from "../data/hooks";
+import { daysSince, formatPhone, isStaff, monthYear, normalizePhone, relTime, ROLE_LABEL, shortDate } from "../lib/format";
+import { Avatar, BackButton, ErrorNote, LastBadge, Loading } from "../components/bits";
+import { Icon } from "../components/Icon";
+import { Sheet } from "../components/Sheet";
+import { useToast } from "../components/Toast";
+import { CheckinSheet } from "../voice/flows";
+
+/** Staff see everyone; coordinators see the leaders in their own group. */
+export function visibleLeaders(viewer: Member, all: Member[]): Member[] {
+  if (isStaff(viewer.role)) return all.filter((m) => m.id !== viewer.id && m.role !== "admin");
+  if (viewer.role === "coordinator") return all.filter((m) => m.role === "leader" && m.groupId && m.groupId === viewer.groupId);
+  return [];
+}
+
+export function Leaders() {
+  const { member } = useMe();
+  const members = useMembers();
+  const groups = useGroups();
+  const last = useLastConnected();
+  const [inviting, setInviting] = useState(false);
+  if (members.isLoading) return <Loading />;
+
+  const groupName = (id: string | null) => groups.data?.find((g) => g.id === id)?.name ?? "";
+  const list = visibleLeaders(member, members.data ?? []).sort(
+    (a, b) => (daysSince(last.data?.[b.id]) ?? 9999) - (daysSince(last.data?.[a.id]) ?? 9999),
+  );
+
+  return (
+    <>
+      <h1>Leaders</h1>
+      <p className="sub">{member.role === "coordinator" ? "The leaders you oversee" : "Everyone on the team"} · longest since connected first</p>
+      <p className="note"><span className="badge b-g">under 14 days</span> <span className="badge b-y">14–30</span> <span className="badge b-r">over 30</span></p>
+      <div className="list">
+        {list.length ? list.map((m) => (
+          <Link key={m.id} className="li" to={`/leaders/${m.id}`}>
+            <Avatar m={m} />
+            <div className="grow">
+              <div className="ttl">{m.name}</div>
+              <div className="meta">{m.role === "leader" ? [m.title, groupName(m.groupId)].filter(Boolean).join(" · ") : m.title || ROLE_LABEL[m.role]}</div>
+            </div>
+            {!m.joined && !last.data?.[m.id] ? <span className="badge b-b">Invited</span> : <LastBadge iso={last.data?.[m.id]} />}
+          </Link>
+        )) : <div className="li meta">No leaders yet. Invite your first one below.</div>}
+      </div>
+      <button className="btn full" onClick={() => setInviting(true)}>
+        <Icon name="phone" size={18} style={{ verticalAlign: -3 }} /> Invite by phone number
+      </button>
+      {inviting && <InviteSheet onClose={() => setInviting(false)} />}
+    </>
+  );
+}
+
+function InviteSheet({ onClose }: { onClose: () => void }) {
+  const { member } = useMe();
+  const groups = useGroups();
+  const toast = useToast();
+  const roles: Role[] = member.role === "admin" ? ["leader", "coordinator", "staff", "admin"]
+    : isStaff(member.role) ? ["leader", "coordinator", "staff"] : ["leader"];
+  const openGroups = (groups.data ?? []).filter((g) => g.isOpen);
+  const [f, setF] = useState({ name: "", phone: "", role: "leader" as Role, groupId: member.role === "coordinator" ? member.groupId : null as string | null, title: "" });
+  const invite = useAction(() => api.inviteMember({ ...f, phone: normalizePhone(f.phone), name: f.name.trim(), title: f.title.trim() }), [keys.members]);
+  const valid = f.name.trim() && normalizePhone(f.phone).length === 11;
+
+  return (
+    <Sheet title="Invite someone" onClose={onClose}>
+      <p className="sub">They sign in with this phone number. No passwords. Share the app link with them after you add them.</p>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        invite.mutate(undefined, { onSuccess: () => { toast(`${f.name.trim()} added. They can sign in now.`); onClose(); } });
+      }}>
+        <div className="field"><label htmlFor="in-name">Name</label>
+          <input id="in-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Jordan Lee" /></div>
+        <div className="field"><label htmlFor="in-phone">Mobile number</label>
+          <input id="in-phone" type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: formatPhone(e.target.value) })} placeholder="(555) 123-4567" /></div>
+        <div className="field"><label htmlFor="in-role">Role</label>
+          <select id="in-role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
+            {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </select></div>
+        <div className="field"><label htmlFor="in-group">Group</label>
+          <select id="in-group" value={f.groupId ?? ""} onChange={(e) => setF({ ...f, groupId: e.target.value || null })} disabled={member.role === "coordinator"}>
+            <option value="">No group</option>
+            {openGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select></div>
+        <div className="field"><label htmlFor="in-title">What they lead (optional)</label>
+          <input id="in-title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="9th grade guys" /></div>
+        <ErrorNote error={invite.error} />
+        <button className="btn full" disabled={!valid || invite.isPending}>{invite.isPending ? "Adding…" : "Add to the team"}</button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function LeaderProfile() {
+  const { id = "" } = useParams();
+  const members = useMembers();
+  const groups = useGroups();
+  const last = useLastConnected();
+  const notes = useCheckins(id);
+  const [logging, setLogging] = useState(false);
+  if (members.isLoading) return <Loading />;
+  const p = members.data?.find((m) => m.id === id);
+  if (!p) return <><BackButton to="/leaders" /><p className="empty">This person isn't on the team.</p></>;
+  const group = groups.data?.find((g) => g.id === p.groupId)?.name ?? "";
+
+  return (
+    <>
+      <BackButton />
+      <div className="card center">
+        <Avatar m={p} size="lg" />
+        <h1 style={{ fontSize: 22 }}>{p.name}</h1>
+        <div className="meta">{ROLE_LABEL[p.role]}{p.title ? ` · ${p.title}` : ""}</div>
+        <div style={{ marginTop: 8 }}>Last connected <LastBadge iso={last.data?.[p.id]} /></div>
+      </div>
+      <div className="card">
+        <dl className="kv">
+          <dt>Group</dt><dd>{group || "—"}</dd>
+          <dt>Phone</dt><dd><a href={`tel:+${p.phone}`}>{formatPhone(p.phone)}</a></dd>
+          <dt>Serving since</dt><dd>{monthYear(p.servingSince) || "—"}</dd>
+          <dt>Availability</dt><dd>{p.availability || "—"}</dd>
+          <dt>Signed in</dt><dd>{p.joined ? "Yes" : "Not yet"}</dd>
+        </dl>
+      </div>
+      <button className="btn full" onClick={() => setLogging(true)}>
+        <Icon name="mic" size={18} style={{ verticalAlign: -3 }} /> Log a check-in
+      </button>
+      <h2>Check-in notes <span className="badge b-b">Staff &amp; coordinators only</span></h2>
+      {notes.isLoading ? <Loading /> : notes.data?.length ? notes.data.map((n) => (
+        <div className="card" key={n.id}>
+          <div className="row"><div className="grow ttl">{n.topic}</div><span className="meta" title={relTime(n.createdAt)}>{shortDate(n.createdAt)}</span></div>
+          <p style={{ margin: "6px 0" }}>{n.summary}</p>
+          {n.followUp && <div className="meta">Follow-up: {n.followUp}</div>}
+          {n.byName && <div className="meta">by {n.byName}</div>}
+        </div>
+      )) : <p className="sub">No check-ins yet.</p>}
+      {logging && <CheckinSheet about={p} onClose={() => setLogging(false)} />}
+    </>
+  );
+}

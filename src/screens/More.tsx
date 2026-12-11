@@ -1,0 +1,85 @@
+import { useState } from "react";
+import { useAuth, useMe } from "../auth/AuthProvider";
+import { api } from "../data";
+import { keys, useAction, useGroups } from "../data/hooks";
+import { formatPhone, isOversight, ROLE_LABEL } from "../lib/format";
+import { Avatar, ErrorNote } from "../components/bits";
+import { Icon, type IconName } from "../components/Icon";
+import { useToast } from "../components/Toast";
+import { resetDemo } from "../data/demo";
+
+const COMING: [IconName, string, string][] = [
+  ["book", "Weekly pack", "Guide, video and content, sent ahead"],
+  ["roll", "Attendance", "Check off your group by voice"],
+  ["chat", "Chats", "All-ministry and group chats"],
+  ["task", "Tasks", "Assign and check off"],
+  ["cal", "Calendar", "Events and RSVPs"],
+  ["goal", "Goals", "Progress this year"],
+];
+
+export function More() {
+  const { member, church } = useMe();
+  const { signOut } = useAuth();
+  const items = isOversight(member.role) ? [...COMING, ["sms", "Group texts", "Students and parents"] as [IconName, string, string]] : COMING;
+  return (
+    <>
+      <h1>More</h1>
+      <h2>Coming in the next updates</h2>
+      <div className="more">
+        {items.map(([icon, label, sub]) => (
+          <button key={label} disabled style={{ opacity: 0.6, cursor: "default" }}><Icon name={icon} />{label}<span>{sub}</span></button>
+        ))}
+      </div>
+      <h2>Your church</h2>
+      <div className="card" style={{ fontSize: 15 }}>
+        <b>{church.name}</b> · {church.ministry}<br />
+        <span className="meta">Each church has its own private account. Nobody outside it can see anything here.</span>
+      </div>
+      <button className="btn line full" onClick={signOut}>Sign out</button>
+      {api.mode === "demo" && (
+        <button className="btn ghost full" style={{ marginTop: 8 }} onClick={async () => { resetDemo(); await signOut(); }}>
+          Reset the demo's sample data
+        </button>
+      )}
+      <p className="note center" style={{ marginTop: 16 }}>Kinector · signed in as {member.name} ({ROLE_LABEL[member.role]})</p>
+    </>
+  );
+}
+
+export function Profile() {
+  const { member } = useMe();
+  const { setMe, me } = useAuth();
+  const groups = useGroups();
+  const toast = useToast();
+  const [f, setF] = useState({ name: member.name, title: member.title, availability: member.availability });
+  const save = useAction(async () => {
+    const m = await api.updateMyProfile({ name: f.name.trim(), title: f.title.trim(), availability: f.availability });
+    if (me) setMe({ ...me, member: m });
+  }, [keys.members]);
+  const group = groups.data?.find((g) => g.id === member.groupId)?.name;
+
+  return (
+    <>
+      <h1>My profile</h1>
+      <div className="card center">
+        <Avatar m={member} size="lg" />
+        <div className="ttl">{member.name}</div>
+        <div className="meta">{ROLE_LABEL[member.role]}{group ? ` · ${group}` : ""}</div>
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: () => toast("Profile saved") }); }}>
+        <div className="field"><label htmlFor="pf-name">Name</label>
+          <input id="pf-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+        <div className="field"><label htmlFor="pf-title">What you lead</label>
+          <input id="pf-title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="9th grade guys" /></div>
+        <div className="field"><label htmlFor="pf-av">Availability</label>
+          <select id="pf-av" value={f.availability} onChange={(e) => setF({ ...f, availability: e.target.value })}>
+            {["", "Every Wednesday", "Every other week", "Taking a break"].map((a) => <option key={a} value={a}>{a || "Not set"}</option>)}
+          </select></div>
+        <div className="card"><dl className="kv"><dt>Phone</dt><dd>{formatPhone(member.phone)}</dd></dl>
+          <p className="note" style={{ margin: "6px 0 0" }}>You sign in with this number. Ask staff to change it.</p></div>
+        <ErrorNote error={save.error} />
+        <button className="btn full" disabled={save.isPending || !f.name.trim()}>{save.isPending ? "Saving…" : "Save"}</button>
+      </form>
+    </>
+  );
+}

@@ -1,0 +1,43 @@
+import { NavLink, Outlet } from "react-router-dom";
+import { useMe } from "../auth/AuthProvider";
+import { api } from "../data";
+import { useProblems } from "../data/hooks";
+import { isOversight } from "../lib/format";
+import { Avatar } from "./bits";
+import { Icon, type IconName } from "./Icon";
+
+export function Shell() {
+  const { member, church } = useMe();
+  const { data: problems } = useProblems();
+  const open = (problems ?? []).filter((p) => p.status !== "Resolved").length;
+
+  const tabs: [string, IconName, string, number?][] = isOversight(member.role)
+    ? [["/", "home", "Home"], ["/leaders", "people", "Leaders"], ["/problems", "alert", "Problems", open], ["/wins", "star", "Wins"], ["/more", "grid", "More"]]
+    : [["/", "home", "Home"], ["/problems", "alert", "Problems"], ["/wins", "star", "Wins"], ["/more", "grid", "More"]];
+
+  return (
+    <>
+      <header className="top">
+        <div className="brand">
+          <div className="row">
+            <img src="./icon.svg" alt="" width={34} height={34} style={{ borderRadius: 10, background: "#fff" }} />
+            <div>
+              <b>Kinector</b>
+              <small>{church.name} · {church.ministry}</small>
+            </div>
+          </div>
+          <NavLink to="/profile" aria-label="My profile"><Avatar m={member} size="sm" /></NavLink>
+        </div>
+      </header>
+      {api.mode === "demo" && <div className="demo">Demo · sample data saved on this device only</div>}
+      <main><Outlet /></main>
+      <nav className="nav" style={{ gridTemplateColumns: `repeat(${tabs.length},minmax(0,1fr))` }}>
+        {tabs.map(([to, icon, label, n]) => (
+          <NavLink key={to} to={to} end={to === "/"}>
+            <Icon name={icon} />{label}{n ? <span className="dot" aria-label={`${n} open`}>{n}</span> : null}
+          </NavLink>
+        ))}
+      </nav>
+    </>
+  );
+}
