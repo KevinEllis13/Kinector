@@ -25,6 +25,8 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211040000_photos.sql
 \ir ../migrations/20261211050000_tasks_calendar_goals.sql
 \ir ../migrations/20261211060000_any_team.sql
+\ir ../migrations/20261211070000_goals_custom.sql
+\ir ../migrations/20261211080000_focus_questions.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -178,6 +180,44 @@ do $$ begin
   assert (select count(*) from public.packs) = 2, 'coordinator sees all packs';
   assert (select count(*) from public.pack_progress) = 1, 'coordinator sees who opened';
 end $$;
+
+-- ---- Questions after the weekly video, and this week's focus ----------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus asks about his pack
+insert into public.pack_questions (church_id, pack_id, member_id, body)
+select p.church_id, p.id, public.my_member_id(p.church_id), 'How do I handle a student who argues?' from public.packs p;
+do $$ begin
+  assert (select count(*) from public.pack_questions) = 1, 'leader sees own question';
+  update public.pack_questions set answered = true;
+  assert not (select answered from public.pack_questions), 'leader cannot mark it answered';
+  begin
+    insert into public.focus_items (church_id, week_of, body) select church_id, current_date, 'x' from public.members where name = 'Marcus';
+    assert false, 'leader set focus';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); -- Hannah can't see it or ask about a pack she can't see
+do $$ begin
+  assert (select count(*) from public.pack_questions) = 0, 'other leaders cannot read questions';
+  begin
+    insert into public.pack_questions (church_id, pack_id, member_id, body)
+    select c.id, (select id from public.packs where title = 'Sent to HS Boys' limit 1), public.my_member_id(c.id), 'hi' from public.churches c;
+    assert false, 'asked about a pack she cannot see';
+  exception when insufficient_privilege or not_null_violation then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- Sam (coordinator) does not get them; they go to staff
+do $$ begin assert (select count(*) from public.pack_questions) = 0, 'questions go to staff, not coordinators'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); -- Kev (staff) reads and answers
+do $$ begin
+  assert (select count(*) from public.pack_questions) = 1, 'staff see questions';
+  update public.pack_questions set answered = true;
+  assert (select answered from public.pack_questions), 'staff mark answered';
+  begin
+    update public.pack_questions set body = 'changed';
+    assert false, 'question rewritten';
+  exception when raise_exception then null; end;
+end $$;
+insert into public.focus_items (church_id, week_of, body) select id, current_date, 'Invite a friend to the bonfire' from public.churches;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin assert (select count(*) from public.focus_items) = 1, 'everyone sees the focus'; end $$;
 
 -- ---- Attendance -----------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
@@ -367,6 +407,32 @@ end $$;
 insert into public.chat_messages (chat_id, church_id, by_member_id, body)
 select c.id, c.church_id, public.my_member_id(c.church_id), 'Retreat forms due Sunday' from public.chats c where c.kind = 'announcements';
 
+-- Goals: only the admin sets them; staff and coordinators log progress
+insert into public.goals (church_id, title, target, unit, category, why)
+select id, 'Baptisms', 25, 'people', 'Faith steps', 'Celebrate next steps' from public.churches;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); -- Sam (coordinator)
+insert into public.goal_updates (church_id, goal_id, amount, note)
+select church_id, id, 2, 'Two baptized Sunday' from public.goals;
+do $$ begin
+  assert (select current from public.goals) = 2, 'logging moves the number';
+  assert (select member_id from public.goal_updates) = public.my_member_id((select church_id from public.goals)), 'log records who';
+  update public.goals set target = 1;
+  assert (select target from public.goals) = 25, 'coordinator cannot edit a goal';
+  begin
+    insert into public.goals (church_id, title, target) select church_id, 'Mine', 5 from public.members limit 1;
+    assert false, 'coordinator created a goal';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus (leader)
+do $$ begin
+  assert (select count(*) from public.goal_updates) = 1, 'leaders can see progress';
+  begin
+    insert into public.goal_updates (church_id, goal_id, amount) select church_id, id, 5 from public.goals;
+    assert false, 'leader logged progress';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+
 -- A second church sees nothing from the first
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select public.create_church('Lakeside Tigers', 'Basketball', 'Pat', 'sports') is not null as other_church_created;
@@ -386,6 +452,9 @@ do $$ begin
   assert (select count(*) from public.sms_messages) = 0, 'other church sees no texts';
   assert (select count(*) from public.chat_messages) = 0, 'other church sees no chats';
   assert (select count(*) from storage.objects) = 0, 'other church sees no photos';
+  assert (select count(*) from public.goal_updates) = 0, 'other church sees no goal progress';
+  assert (select count(*) from public.pack_questions) = 0, 'other church sees no questions';
+  assert (select count(*) from public.focus_items) = 0, 'other church sees no focus';
 end $$;
 
 -- Someone with no invite claims nothing

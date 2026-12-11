@@ -13,8 +13,10 @@ import { WinCard } from "./Wins";
 import { visibleLeaders } from "./Leaders";
 import { useUnreadTexts } from "./Texts";
 import { listName, listsFor } from "../lib/words";
-import { EventCard, GoalRow, TaskRow } from "./Plan";
-import { useEvents, useGoals, useTasks } from "../data/hooks";
+import { TaskRow } from "./Plan";
+import { GoalRow } from "./Goals";
+import { FocusCard, QuestionsCard, VideoPrompt, WeekEvents } from "./ThisWeek";
+import { useGoals, useTasks } from "../data/hooks";
 
 export function Home() {
   const { member } = useMe();
@@ -65,6 +67,10 @@ function StaffHome() {
         </Link>
       )}
 
+      <FocusCard />
+      <QuestionsCard />
+      <WeekEvents />
+
       <div className="tiles">
         <Link className="tile" to="/problems"><span>Open problems</span><b>{open.length}</b>
           <em style={{ color: "var(--red)" }}>{open.filter((p) => p.urgency === "Urgent").length} urgent</em></Link>
@@ -103,7 +109,6 @@ function StaffHome() {
       </div>
 
       <MyTasks />
-      <ComingUp n={3} />
       <GoalsCard />
 
       {wins.data?.[0] && (
@@ -126,19 +131,6 @@ function MyTasks() {
     <>
       <h2>My tasks <Link className="link" to="/tasks">All tasks</Link></h2>
       <div className="list">{mine.slice(0, 4).map((t) => <TaskRow key={t.id} t={t} showWho={false} />)}</div>
-    </>
-  );
-}
-
-function ComingUp({ n }: { n: number }) {
-  const events = useEvents();
-  const today = localDate();
-  const next = (events.data ?? []).filter((e) => (e.endsOn ?? e.startsOn) >= today).slice(0, n);
-  if (!next.length) return null;
-  return (
-    <>
-      <h2>Coming up <Link className="link" to="/calendar">Calendar</Link></h2>
-      {next.map((e) => <EventCard key={e.id} e={e} />)}
     </>
   );
 }
@@ -203,6 +195,8 @@ function LeaderHome() {
     <>
       <h1>Hey {firstName(member.name)} 👋</h1>
       <p className="sub">Here's your week{member.title ? ` · ${member.title}` : ""}</p>
+      <VideoPrompt pack={pack} />
+      <FocusCard />
       <div className="quick">
         <button onClick={() => setSheet("problem")}><i style={{ background: "var(--accSoft)", color: "#d94e22" }}><Icon name="mic" /></i>Raise a problem</button>
         <button onClick={() => setSheet("win")}><i style={{ background: "var(--yelSoft)", color: "var(--yel)" }}><Icon name="star" /></i>Share a win</button>
@@ -226,8 +220,8 @@ function LeaderHome() {
         </Link>
       ))}
 
+      <WeekEvents />
       <MyTasks />
-      <ComingUp n={1} />
 
       <h2>My open problems <Link className="link" to="/problems">All</Link></h2>
       <div className="list">

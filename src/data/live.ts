@@ -455,13 +455,42 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async listGoals() {
       const rows = check(await sb.from("goals").select("*").eq("church_id", ctx().church.id).order("sort").order("created_at")) as Row[];
-      return rows.map((r) => ({ id: r.id, title: r.title, current: Number(r.current), target: Number(r.target), unit: r.unit }));
+      return rows.map((r) => ({ id: r.id, title: r.title, current: Number(r.current), target: Number(r.target), unit: r.unit, category: r.category ?? "", why: r.why ?? "", due: r.due ?? null }));
     },
     async saveGoal(g, gid) {
       check(gid ? await sb.from("goals").update(g).eq("id", gid) : await sb.from("goals").insert({ ...g, church_id: ctx().church.id }));
     },
     async deleteGoal(gid) {
       check(await sb.from("goals").delete().eq("id", gid));
+    },
+    async goalUpdates(gid) {
+      const rows = check(await sb.from("goal_updates").select("id, amount, note, created_at, members(name)").eq("goal_id", gid).order("created_at", { ascending: false }).limit(30)) as Row[];
+      return rows.map((r) => ({ id: r.id, amount: Number(r.amount), note: r.note, by: r.members?.name ?? "", at: r.created_at }));
+    },
+    async logGoal(gid, amount, note) {
+      check(await sb.from("goal_updates").insert({ church_id: ctx().church.id, goal_id: gid, amount, note }));
+    },
+    async listFocus(weekOf) {
+      const rows = check(await sb.from("focus_items").select("id, body").eq("church_id", ctx().church.id).eq("week_of", weekOf).order("sort")) as Row[];
+      return rows.map((r) => ({ id: r.id, body: r.body }));
+    },
+    async saveFocus(weekOf, items) {
+      const { church, member } = ctx();
+      check(await sb.from("focus_items").delete().eq("church_id", church.id).eq("week_of", weekOf));
+      const rows = items.map((body, sort) => ({ church_id: church.id, week_of: weekOf, body, sort, created_by: member.id }));
+      if (rows.length) check(await sb.from("focus_items").insert(rows));
+    },
+    async askQuestion(packId, body) {
+      const { church, member } = ctx();
+      check(await sb.from("pack_questions").insert({ church_id: church.id, pack_id: packId, member_id: member.id, body }));
+    },
+    async listQuestions() {
+      const rows = check(await sb.from("pack_questions").select("id, pack_id, member_id, body, answered, created_at, packs(title)")
+        .eq("church_id", ctx().church.id).order("created_at", { ascending: false }).limit(100)) as Row[];
+      return rows.map((r) => ({ id: r.id, packId: r.pack_id, packTitle: r.packs?.title ?? "", memberId: r.member_id ?? "", body: r.body, answered: r.answered, at: r.created_at }));
+    },
+    async markAnswered(qid, answered) {
+      check(await sb.from("pack_questions").update({ answered }).eq("id", qid));
     },
 
     async listChats() {

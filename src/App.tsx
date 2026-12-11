@@ -11,7 +11,8 @@ import { Wins } from "./screens/Wins";
 import { PackEditor, PackView, Week } from "./screens/Packs";
 import { Attendance } from "./screens/Attendance";
 import { Groups } from "./screens/Groups";
-import { Calendar, Goals, Tasks } from "./screens/Plan";
+import { Calendar, Tasks } from "./screens/Plan";
+import { Goals } from "./screens/Goals";
 import { ChatView, Chats } from "./screens/Chats";
 import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
 

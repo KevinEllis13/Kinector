@@ -97,3 +97,9 @@ export function nextWeekday(day: number, from = new Date()): string {
   d.setDate(d.getDate() + ((day - d.getDay() + 7) % 7));
   return localDate(d);
 }
+
+/** The Monday of the week that holds this date (YYYY-MM-DD). */
+export function mondayOf(date: string): string {
+  const d = new Date(date + "T12:00:00");
+  return addDays(date, -((d.getDay() + 6) % 7));
+}

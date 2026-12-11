@@ -1,9 +1,9 @@
 // Tasks, the yearly calendar, and team goals.
 import { useMemo, useState } from "react";
 import { useMe } from "../auth/AuthProvider";
-import { api, type CalEvent, type EventInput, type Goal, type Task } from "../data";
-import { planKeys, useAction, useEvents, useGoals, useMemberLookup, useMembers, useTasks } from "../data/hooks";
-import { dayLabel, firstName, isOversight, isStaff, localDate } from "../lib/format";
+import { api, type CalEvent, type EventInput, type Task } from "../data";
+import { planKeys, useAction, useEvents, useMemberLookup, useMembers, useTasks } from "../data/hooks";
+import { dayLabel, firstName, isOversight, localDate } from "../lib/format";
 import { Avatar, ErrorNote, Loading, MicButton } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
@@ -258,68 +258,4 @@ function EventSheet({ event, startMonth, onClose }: { event?: CalEvent; startMon
 
 function SayItSheetLazy({ onUse, onClose }: { onUse: (t: string) => void; onClose: () => void }) {
   return <SayItSheet title="Say the event" hint="Say the event's name." onUse={onUse} onClose={onClose} />;
-}
-
-/* ================= Goals ================= */
-
-export function GoalRow({ g, onEdit }: { g: Goal; onEdit?: () => void }) {
-  const pct = Math.min(100, Math.round((g.current / g.target) * 100));
-  return (
-    <div>
-      <div className="row"><div className="grow ttl" style={{ fontSize: 15 }}>{g.title}</div><b>{pct}%</b>
-        {onEdit && <button className="btn line sm" onClick={onEdit}>Update</button>}</div>
-      <div className="meter"><i style={{ width: `${pct}%`, background: pct >= 100 ? "var(--grn)" : undefined }} /></div>
-      <div className="meta">{g.current} of {g.target} {g.unit}{pct >= 100 ? " · reached! 🎉" : ""}</div>
-    </div>
-  );
-}
-
-export function Goals() {
-  const { member } = useMe();
-  const goals = useGoals();
-  const staff = isStaff(member.role);
-  const [edit, setEdit] = useState<Goal | "new" | null>(null);
-  return (
-    <>
-      <h1>Goals</h1>
-      <p className="sub">What the team is working toward this year.</p>
-      {goals.isLoading ? <Loading /> : (goals.data ?? []).length ? (
-        <div className="card" style={{ display: "grid", gap: 16 }}>
-          {goals.data!.map((g) => <GoalRow key={g.id} g={g} onEdit={staff ? () => setEdit(g) : undefined} />)}
-        </div>
-      ) : <p className="sub">No goals yet.</p>}
-      <ErrorNote error={goals.error} />
-      {staff && <button className="btn ghost full" onClick={() => setEdit("new")}><Icon name="plus" size={18} style={{ verticalAlign: -3 }} /> Add a goal</button>}
-      {edit && <GoalSheet goal={edit === "new" ? undefined : edit} onClose={() => setEdit(null)} />}
-    </>
-  );
-}
-
-function GoalSheet({ goal, onClose }: { goal?: Goal; onClose: () => void }) {
-  const toast = useToast();
-  const [f, setF] = useState({ title: goal?.title ?? "", current: String(goal?.current ?? 0), target: String(goal?.target ?? ""), unit: goal?.unit ?? "" });
-  const num = (s: string) => Number(s.replace(/[^\d.]/g, ""));
-  const save = useAction(() => api.saveGoal({ title: f.title.trim(), current: num(f.current) || 0, target: num(f.target), unit: f.unit.trim() }, goal?.id), [planKeys.goals]);
-  const del = useAction(() => api.deleteGoal(goal!.id), [planKeys.goals]);
-  const bump = (d: number) => setF({ ...f, current: String(Math.max(0, (num(f.current) || 0) + d)) });
-  return (
-    <Sheet title={goal ? "Update goal" : "New goal"} onClose={onClose}>
-      <Field id="gl-title" label="Goal" value={f.title} onChange={(v) => setF({ ...f, title: v })} />
-      <div className="field"><label htmlFor="gl-cur">Where we are now</label>
-        <div className="row">
-          <button className="btn line" type="button" aria-label="One less" onClick={() => bump(-1)}>−</button>
-          <input id="gl-cur" inputMode="decimal" className="grow" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} style={{ textAlign: "center" }} />
-          <button className="btn line" type="button" aria-label="One more" onClick={() => bump(1)}>+</button>
-        </div></div>
-      <div className="row">
-        <div className="field grow"><label htmlFor="gl-target">Target</label><input id="gl-target" inputMode="decimal" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} /></div>
-        <div className="field grow"><label htmlFor="gl-unit">Counting</label><input id="gl-unit" value={f.unit} placeholder="students" onChange={(e) => setF({ ...f, unit: e.target.value })} /></div>
-      </div>
-      <ErrorNote error={save.error ?? del.error} />
-      <button className="btn full" disabled={save.isPending || !f.title.trim() || !(num(f.target) > 0)}
-        onClick={() => save.mutate(undefined, { onSuccess: () => { toast("Goal saved"); onClose(); } })}>{save.isPending ? "Saving…" : "Save"}</button>
-      {goal && <button className="btn ghost full" style={{ marginTop: 8 }} disabled={del.isPending}
-        onClick={() => del.mutate(undefined, { onSuccess: () => { toast("Goal removed"); onClose(); } })}>Remove goal</button>}
-    </Sheet>
-  );
 }

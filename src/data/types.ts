@@ -279,15 +279,26 @@ export interface Goal {
   current: number;
   target: number;
   unit: string;
+  category: string; // e.g. "Faith steps"; goals are grouped by it
+  why: string; // one line on why it matters
+  due: string | null; // YYYY-MM-DD
 }
 export type GoalInput = Omit<Goal, "id">;
+export interface FocusItem { id: string; body: string }
+export interface PackQuestion { id: string; packId: string; packTitle: string; memberId: string; body: string; answered: boolean; at: string }
+export interface GoalUpdate { id: string; amount: number; note: string; by: string; at: string }
+/** A suggested goal from the AI helper or the idea list. */
+export interface GoalIdea { title: string; target: number; unit: string; category: string; why: string }
 
-export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply";
+export type VoiceKind = "problem" | "win" | "checkin" | "task" | "attendance" | "chat" | "reply" | "goals";
 
 export interface AiContext {
   about?: string;
   people?: string[];
   roster?: string[];
+  team?: string; // kind of team, for goal ideas
+  existing?: string[]; // goals already set
+  numbers?: string; // e.g. "about 80 each week, 12 leaders"
 }
 
 export type SignInResult =
@@ -380,6 +391,15 @@ export interface Api {
   listGoals(): Promise<Goal[]>;
   saveGoal(input: GoalInput, id?: string): Promise<void>;
   deleteGoal(id: string): Promise<void>;
+  goalUpdates(goalId: string): Promise<GoalUpdate[]>;
+  logGoal(goalId: string, amount: number, note: string): Promise<void>;
+  // This week's focus on the home screen (staff set it; everyone sees it)
+  listFocus(weekOf: string): Promise<FocusItem[]>;
+  saveFocus(weekOf: string, items: string[]): Promise<void>;
+  // Questions leaders send after the weekly video (staff read them)
+  askQuestion(packId: string, body: string): Promise<void>;
+  listQuestions(): Promise<PackQuestion[]>;
+  markAnswered(id: string, answered: boolean): Promise<void>;
 
   // Team chats
   listChats(): Promise<Chat[]>;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AskButton } from "./ThisWeek";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMe, useWords } from "../auth/AuthProvider";
 import { api, type Pack, type PackInput } from "../data";
@@ -97,6 +98,7 @@ function PackBody({ p, heading }: { p: Pack; heading?: string }) {
             <button className={`btn ${p.mine.watched ? "line" : "ghost"} full`} disabled={p.mine.watched}
               onClick={() => mark.mutate("watched")}>{p.mine.watched ? "✓ Watched" : "Mark video as watched"}</button>
           )}
+          {!oversight && p.mine.watched && <AskButton pack={p} />}
         </>
       )}
 

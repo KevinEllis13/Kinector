@@ -1,10 +1,10 @@
 // Demo mode: the whole app runs in the browser with sample data, saved on this device.
 // Used when no Supabase project is connected, so anyone can try Kinector without accounts.
 import type {
-  Api, AttendanceNight, CalEvent, Church, OrgType, Chat, Goal, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
+  Api, AttendanceNight, CalEvent, Church, OrgType, Chat, FocusItem, Goal, GoalUpdate, PackQuestion, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, Win,
 } from "./types";
-import { addDays, COLORS, localDate, nextWeekday } from "../lib/format";
+import { addDays, COLORS, localDate, mondayOf, nextWeekday } from "../lib/format";
 import { divisionOf, nextSendTime } from "../lib/texting";
 import { listsFor } from "../lib/words";
 
@@ -31,10 +31,13 @@ interface DemoState {
   tasks: Task[];
   events: CalEvent[];
   goals: Goal[];
+  goalUpdates: Record<string, GoalUpdate[]>;
+  focus: Record<string, FocusItem[]>; // by week_of (Monday)
+  questions: PackQuestion[];
 }
 
-const KEY = "kinector-demo-v5";
-const VERSION = 5;
+const KEY = "kinector-demo-v7";
+const VERSION = 7;
 const DEMO_ORGS: Record<OrgType, { name: string; ministry: string }> = {
   church: { name: "Hope Valley Church", ministry: "Student Ministries" },
   school: { name: "Lincoln High School", ministry: "Student Life" },
@@ -265,6 +268,9 @@ function seed(): DemoState {
     return t >= today ? t : `${y + 1}-${t.slice(5)}`;
   };
   const events = [
+    ev("Christmas bonfire outreach", addDays(today, 1), "7:00 PM", "Church field", "All leaders", null, ["jas", "mar"]),
+    ev("Sunday leader huddle", nextWeekday(0), "9:00 AM", "Room 204", "All leaders"),
+    ev("Wednesday Night: The gift of peace", thisWed, "6:30–8:30 PM", "HS Room", "All HS leaders", null, ["jas", "der", "mar", "tyl"]),
     ev("Christmas party + Wednesday Night", addDays(thisWed, 7), "6:30–8:30 PM", "HS Room", "All HS leaders", null, ["jas", "der", "oli", "sam"]),
     ev("No Wednesday Night (Christmas break)", addDays(thisWed, 14), "", "", ""),
     ev("Leader training night", next(1, 6), "6:00–7:00 PM", "Room 204", "All leaders", null, ["rach"]),
@@ -276,15 +282,37 @@ function seed(): DemoState {
     ev("Fall kickoff", next(8, 12), "6:30 PM", "HS Room", "All leaders"),
     ev("Fall bonfire outreach", next(10, 30), "7:00 PM", "Church field", "All leaders"),
   ];
+  const yearEnd = `${new Date().getFullYear()}-12-31`;
+  const goal = (title: string, current: number, target: number, unit: string, category: string, why: string, due: string | null = yearEnd): Goal =>
+    ({ id: id("gl"), title, current, target, unit, category, why, due });
   const goals: Goal[] = [
-    { id: id("gl"), title: "Average 80 students on Wednesday nights", current: 77, target: 80, unit: "students" },
-    { id: id("gl"), title: "Every leader connected with monthly", current: 6, target: 8, unit: "leaders" },
-    { id: id("gl"), title: "Add 10 new leaders this year", current: 4, target: 10, unit: "leaders" },
-    { id: id("gl"), title: "40 students at winter retreat", current: 31, target: 40, unit: "signed up" },
+    goal("Baptisms", 9, 25, "students", "Faith steps", "Celebrate students going public with their faith."),
+    goal("First-time salvations", 14, 40, "students", "Faith steps", "Every student hears the gospel and gets a chance to respond."),
+    goal("Average 80 students on Wednesday nights", 77, 80, "students", "Reach", "More students in the room means more students hear about Jesus."),
+    goal("Students in a small group", 52, 70, "students", "Growth", "Real growth happens in smaller circles."),
+    goal("Add 10 new leaders this year", 4, 10, "leaders", "Leaders", "Keep groups small enough that every student is known."),
+    goal("40 students at winter retreat", 31, 40, "signed up", "Events", "Retreat is where a lot of students take their next step.", null),
   ];
+  const kevName = members.find((x) => x.role === "admin")?.name ?? "";
+  const goalUpdates: Record<string, GoalUpdate[]> = {
+    [goals[0].id]: [
+      { id: id("gu"), amount: 3, note: "Baptism Sunday, three HS students", by: kevName, at: ago(12) },
+      { id: id("gu"), amount: 6, note: "Summer camp lake baptisms", by: kevName, at: ago(150) },
+    ],
+    [goals[1].id]: [{ id: id("gu"), amount: 2, note: "Two students prayed after Wednesday night", by: kevName, at: ago(4) }],
+  };
 
   return {
-    tasks, events, goals,
+    tasks, events, goals, goalUpdates,
+    focus: { [mondayOf(today)]: [
+      { id: id("fx"), body: "Every leader invites one student to the Christmas bonfire" },
+      { id: id("fx"), body: "Follow up with any student who missed two weeks" },
+      { id: id("fx"), body: "Winter retreat forms due Sunday" },
+    ] },
+    questions: [
+      { id: id("pq"), packId: "pk-3", packTitle: "The gift of peace", memberId: "der", body: "What do I say if a student says they don't feel any peace from God right now?", answered: false, at: ago(0, 5) },
+      { id: id("pq"), packId: "pk-2", packTitle: "The gift of hope", memberId: "jas", body: "Can we do the paper star activity with the whole room instead of small groups?", answered: true, at: ago(8) },
+    ],
     version: VERSION, meId: null, groups, members, checkins, problems, wins, packs, progress, students, attendance, contacts, consent, texts, inbound,
     chats, chatMessages, chatReads,
   };
@@ -338,6 +366,9 @@ const me = (): Member => {
   return m;
 };
 const isOversight = (r: Role) => r !== "leader";
+const adminOnly = () => {
+  if (me().role !== "admin") throw new Error("Only the main admin sets goals.");
+};
 const staffOnly = () => {
   if (!["admin", "staff"].includes(me().role)) throw new Error("Only staff can see texts and family phone numbers.");
 };
@@ -742,15 +773,51 @@ export const demoApi: Api = {
     return wait(state.goals);
   },
   async saveGoal(input, gid) {
-    staffOnly();
+    adminOnly();
     const g = gid ? state.goals.find((x) => x.id === gid) : undefined;
     if (g) Object.assign(g, input);
     else state.goals.push({ id: id("gl"), ...input });
     save();
   },
   async deleteGoal(gid) {
-    staffOnly();
+    adminOnly();
     state.goals = state.goals.filter((x) => x.id !== gid);
+    save();
+  },
+  async listFocus(weekOf) {
+    return wait(state.focus[weekOf] ?? []);
+  },
+  async saveFocus(weekOf, items) {
+    if (!["admin", "staff"].includes(me().role)) throw new Error("Only staff set the week's focus.");
+    state.focus[weekOf] = items.map((body) => ({ id: id("fx"), body }));
+    save();
+  },
+  async askQuestion(packId, body) {
+    const p = state.packs.find((x) => x.id === packId);
+    if (!p) throw new Error("Pack not found");
+    state.questions.unshift({ id: id("pq"), packId, packTitle: p.title, memberId: me().id, body, answered: false, at: new Date().toISOString() });
+    save();
+  },
+  async listQuestions() {
+    const viewer = me();
+    const staff = viewer.role === "admin" || viewer.role === "staff";
+    return wait(state.questions.filter((q) => staff || q.memberId === viewer.id));
+  },
+  async markAnswered(qid, answered) {
+    if (!["admin", "staff"].includes(me().role)) throw new Error("Only staff mark questions answered.");
+    const q = state.questions.find((x) => x.id === qid);
+    if (q) q.answered = answered;
+    save();
+  },
+  async goalUpdates(gid) {
+    return wait(state.goalUpdates[gid] ?? []);
+  },
+  async logGoal(gid, amount, note) {
+    if (me().role === "leader") throw new Error("Only staff and coordinators log progress.");
+    const g = state.goals.find((x) => x.id === gid);
+    if (!g || !amount) throw new Error("Goal not found");
+    g.current = Math.max(0, g.current + amount);
+    (state.goalUpdates[gid] ??= []).unshift({ id: id("gu"), amount, note, by: me().name, at: new Date().toISOString() });
     save();
   },
 

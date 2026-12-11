@@ -77,3 +77,7 @@ export const planKeys = { tasks: ["tasks"] as const, events: ["events"] as const
 export const useTasks = () => useQuery({ queryKey: planKeys.tasks, queryFn: api.listTasks });
 export const useEvents = () => useQuery({ queryKey: planKeys.events, queryFn: api.listEvents });
 export const useGoals = () => useQuery({ queryKey: planKeys.goals, queryFn: api.listGoals });
+
+export const weekKeys = { focus: (w: string) => ["focus", w] as const, questions: ["packQuestions"] as const };
+export const useFocus = (weekOf: string) => useQuery({ queryKey: weekKeys.focus(weekOf), queryFn: () => api.listFocus(weekOf) });
+export const useQuestions = () => useQuery({ queryKey: weekKeys.questions, queryFn: api.listQuestions, refetchInterval: 60_000 });
