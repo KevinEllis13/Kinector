@@ -5,6 +5,7 @@
 -- ---- Stand-in for Supabase auth -------------------------------------------
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, phone text);
+alter table auth.users add column if not exists email text;
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 do $$ begin
@@ -39,6 +40,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211170000_billing.sql
 \ir ../migrations/20261212000000_auto_approve.sql
 \ir ../migrations/20261212010000_premium_tiers.sql
+\ir ../migrations/20261212020000_email_sign_in.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -588,6 +590,25 @@ do $$ begin
     if sqlerrm = 'admin faked billing' then raise; end if;
   end;
 end $$;
+
+-- Email sign-in: an invite with only an email is claimed by signing in with that email
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.members (church_id, name, email, role)
+select id, 'Erin', 'Erin@Example.com', 'leader' from public.churches where name = 'Hope Valley Church';
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'erin@example.com');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+do $$ begin
+  assert (select count(*) from public.claim_membership() where name = 'Erin') = 1, 'email invite claimed by email sign-in';
+  begin
+    update public.members set email = 'hacker@example.com' where name = 'Erin';
+    raise exception 'leader changed own email';
+  exception when raise_exception then
+    if sqlerrm = 'leader changed own email' then raise; end if;
+  end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 
 -- Owner console: Kinector's owner approves teams and answers help; nobody else can
 do $$ begin

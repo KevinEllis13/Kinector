@@ -7,12 +7,12 @@ import type {
   AccessRequest, HelpReply, HelpRequest, OwnerTeam,
 } from "./types";
 import { listsFor } from "../lib/words";
-import { isStaff as isStaffRole, normalizePhone } from "../lib/format";
+import { isEmail, isStaff as isStaffRole, normalizePhone } from "../lib/format";
 
 type Row = Record<string, any>;
 
 const toMember = (r: Row): Member => ({
-  id: r.id, name: r.name, phone: r.phone, role: r.role, title: r.title ?? "", groupId: r.group_id,
+  id: r.id, name: r.name, phone: r.phone ?? "", email: r.email ?? "", role: r.role, title: r.title ?? "", groupId: r.group_id,
   color: r.color, availability: r.availability ?? "", servingSince: r.serving_since, joined: !!r.user_id,
   canSeeContacts: !!r.can_see_contacts, photo: r.photo ?? null,
 });
@@ -113,13 +113,18 @@ export function liveApi(sb: SupabaseClient): Api {
       if (!data.session) return null;
       return loadMe();
     },
-    async sendCode(phone) {
-      const p = normalizePhone(phone);
+    async sendCode(to) {
+      if (isEmail(to)) {
+        check(await sb.auth.signInWithOtp({ email: to.trim().toLowerCase(), options: { shouldCreateUser: true } }));
+        return;
+      }
+      const p = normalizePhone(to);
       if (p.length < 11) throw new Error("Enter a 10-digit mobile number.");
       check(await sb.auth.signInWithOtp({ phone: "+" + p }));
     },
-    async verifyCode(phone, code) {
-      check(await sb.auth.verifyOtp({ phone: "+" + normalizePhone(phone), token: code, type: "sms" }));
+    async verifyCode(to, code) {
+      if (isEmail(to)) check(await sb.auth.verifyOtp({ email: to.trim().toLowerCase(), token: code, type: "email" }));
+      else check(await sb.auth.verifyOtp({ phone: "+" + normalizePhone(to), token: code, type: "sms" }));
       const m = await loadMe();
       return m ? { kind: "ok", me: m } : { kind: "not-invited" };
     },
@@ -160,7 +165,8 @@ export function liveApi(sb: SupabaseClient): Api {
       const { church, member } = ctx();
       const row = check(
         await sb.from("members").insert({
-          church_id: church.id, name: inv.name, phone: normalizePhone(inv.phone), role: inv.role,
+          church_id: church.id, name: inv.name, phone: normalizePhone(inv.phone) || null,
+          email: inv.email?.trim().toLowerCase() || null, role: inv.role,
           group_id: inv.groupId, title: inv.title, invited_by: member.id,
         }).select().single(),
       ) as Row;

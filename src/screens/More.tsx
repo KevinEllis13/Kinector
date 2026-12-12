@@ -111,7 +111,7 @@ export function Profile() {
           <select id="pf-av" value={f.availability} onChange={(e) => setF({ ...f, availability: e.target.value })}>
             {["", "Every Wednesday", "Every other week", "Taking a break"].map((a) => <option key={a} value={a}>{a || "Not set"}</option>)}
           </select></div>
-        <div className="card"><dl className="kv"><dt>Phone</dt><dd>{formatPhone(member.phone)}</dd></dl>
+        <div className="card"><dl className="kv"><dt>{member.phone ? "Phone" : "Email"}</dt><dd>{member.phone ? formatPhone(member.phone) : member.email}</dd></dl>
           <p className="note" style={{ margin: "6px 0 0" }}>You sign in with this number. Ask staff to change it.</p></div>
         <ErrorNote error={save.error} />
         <button className="btn full" disabled={save.isPending || !f.name.trim()}>{save.isPending ? "Saving…" : "Save"}</button>

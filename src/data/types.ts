@@ -82,7 +82,8 @@ export interface Group {
 export interface Member {
   id: string;
   name: string;
-  phone: string; // digits with country code
+  phone: string; // digits with country code ("" when invited by email only)
+  email?: string; // for email sign-in codes
   role: Role;
   title: string;
   groupId: string | null;
@@ -159,7 +160,8 @@ export interface NewProblem {
 
 export interface Invite {
   name: string;
-  phone: string;
+  phone: string; // "" when invited by email only
+  email?: string;
   role: Role;
   groupId: string | null;
   title: string;
@@ -383,8 +385,9 @@ export interface Api {
 
   // Sign-in
   currentUser(): Promise<Me | null>;
-  sendCode(phone: string): Promise<void>;
-  verifyCode(phone: string, code: string): Promise<SignInResult>;
+  /** `to` is a mobile number or an email address. */
+  sendCode(to: string): Promise<void>;
+  verifyCode(to: string, code: string): Promise<SignInResult>;
   createChurch(input: { church: string; ministry: string; name: string; type: OrgType }): Promise<Me>;
   signOut(): Promise<void>;
   demoSignInAs?(role: "staff" | "coordinator" | "leader"): Promise<Me>;

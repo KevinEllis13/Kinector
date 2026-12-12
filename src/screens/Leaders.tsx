@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMe } from "../auth/AuthProvider";
 import { api, type Member, type Role } from "../data";
 import { keys, useAction, useCheckins, useGroups, useLastConnected, useMembers } from "../data/hooks";
-import { daysSince, firstName, formatPhone, isStaff, monthYear, normalizePhone, relTime, ROLE_LABEL, shortDate } from "../lib/format";
+import { daysSince, firstName, formatPhone, isEmail, isStaff, monthYear, normalizePhone, relTime, ROLE_LABEL, shortDate } from "../lib/format";
 import { Avatar, BackButton, ErrorNote, LastBadge, Loading } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
@@ -49,7 +49,7 @@ export function Leaders() {
         )) : <div className="li meta">No leaders yet. Invite your first one below.</div>}
       </div>
       <button className="btn full" onClick={() => setInviting(true)}>
-        <Icon name="phone" size={18} style={{ verticalAlign: -3 }} /> Invite by phone number
+        <Icon name="phone" size={18} style={{ verticalAlign: -3 }} /> Invite by phone or email
       </button>
       {inviting && <InviteSheet onClose={() => setInviting(false)} />}
     </>
@@ -63,13 +63,14 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   const roles: Role[] = member.role === "admin" ? ["leader", "coordinator", "staff", "admin"]
     : isStaff(member.role) ? ["leader", "coordinator", "staff"] : ["leader"];
   const openGroups = (groups.data ?? []).filter((g) => g.isOpen);
-  const [f, setF] = useState({ name: "", phone: "", role: "leader" as Role, groupId: member.role === "coordinator" ? member.groupId : null as string | null, title: "" });
-  const invite = useAction(() => api.inviteMember({ ...f, phone: normalizePhone(f.phone), name: f.name.trim(), title: f.title.trim() }), [keys.members]);
-  const valid = f.name.trim() && normalizePhone(f.phone).length === 11;
+  const [f, setF] = useState({ name: "", phone: "", email: "", role: "leader" as Role, groupId: member.role === "coordinator" ? member.groupId : null as string | null, title: "" });
+  const invite = useAction(() => api.inviteMember({ ...f, phone: f.phone.trim() ? normalizePhone(f.phone) : "", email: f.email.trim().toLowerCase(), name: f.name.trim(), title: f.title.trim() }), [keys.members]);
+  const phoneOk = normalizePhone(f.phone).length === 11, emailOk = isEmail(f.email);
+  const valid = f.name.trim() && (phoneOk || emailOk) && (!f.phone.trim() || phoneOk) && (!f.email.trim() || emailOk);
 
   return (
     <Sheet title="Invite someone" onClose={onClose}>
-      <p className="sub">They sign in with this phone number. No passwords. Share the app link with them after you add them.</p>
+      <p className="sub">They sign in with a code sent to their phone or email. Add one or both. No passwords. Share the app link with them after you add them.</p>
       <form onSubmit={(e) => {
         e.preventDefault();
         invite.mutate(undefined, { onSuccess: () => { toast(`${f.name.trim()} added. They can sign in now.`); onClose(); } });
@@ -78,6 +79,8 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
           <input id="in-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Jordan Lee" /></div>
         <div className="field"><label htmlFor="in-phone">Mobile number</label>
           <input id="in-phone" type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: formatPhone(e.target.value) })} placeholder="(555) 123-4567" /></div>
+        <div className="field"><label htmlFor="in-email">Email</label>
+          <input id="in-email" type="email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="jordan@example.com" /></div>
         <div className="field"><label htmlFor="in-role">Role</label>
           <select id="in-role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
             {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
@@ -154,7 +157,8 @@ export function LeaderProfile() {
       <div className="card">
         <dl className="kv">
           <dt>Group</dt><dd>{group || "—"}</dd>
-          <dt>Phone</dt><dd><a href={`tel:+${p.phone}`}>{formatPhone(p.phone)}</a></dd>
+          <dt>Phone</dt><dd>{p.phone ? <a href={`tel:+${p.phone}`}>{formatPhone(p.phone)}</a> : "—"}</dd>
+          {p.email ? <><dt>Email</dt><dd><a href={`mailto:${p.email}`}>{p.email}</a></dd></> : null}
           <dt>Serving since</dt><dd>{monthYear(p.servingSince) || "—"}</dd>
           <dt>Availability</dt><dd>{p.availability || "—"}</dd>
           <dt>Signed in</dt><dd>{p.joined ? "Yes" : "Not yet"}</dd>

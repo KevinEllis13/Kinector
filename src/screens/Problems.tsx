@@ -89,7 +89,7 @@ export function ProblemView() {
       {p.urgency === "Urgent" && p.status !== "Resolved" && (
         <div className="card urgent" style={{ fontSize: 15 }}>
           <b>Follow {words.safety} now.</b> If anyone is in danger, call 911 first. The app never replaces a phone call.
-          {from && oversight && <div style={{ marginTop: 8 }}><a className="btn sm" href={`tel:+${from.phone}`} style={{ display: "inline-block", textDecoration: "none" }}>Call {firstName(from.name)}</a></div>}
+          {from?.phone && oversight && <div style={{ marginTop: 8 }}><a className="btn sm" href={`tel:+${from.phone}`} style={{ display: "inline-block", textDecoration: "none" }}>Call {firstName(from.name)}</a></div>}
         </div>
       )}
       <div className="ai">

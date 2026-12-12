@@ -103,3 +103,8 @@ export function mondayOf(date: string): string {
   const d = new Date(date + "T12:00:00");
   return addDays(date, -((d.getDay() + 6) % 7));
 }
+
+/** A plain email check, good enough to tell an email from a phone number. */
+export function isEmail(input: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.trim());
+}

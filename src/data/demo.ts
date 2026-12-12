@@ -6,7 +6,7 @@ import type {
   SmsList, Student, TextLine, TextThread, TextUsage, Win,
   AccessRequest, HelpReply, HelpRequest, OwnerTeam,
 } from "./types";
-import { addDays, COLORS, localDate, mondayOf, nextWeekday } from "../lib/format";
+import { addDays, COLORS, isEmail, localDate, mondayOf, nextWeekday } from "../lib/format";
 import { divisionOf, groupTextBody, nextSendTime, segments } from "../lib/texting";
 import { listsFor } from "../lib/words";
 
@@ -452,8 +452,9 @@ export const demoApi: Api = {
     if (!state.meId) return null;
     return wait<Me>({ member: me(), church: church(), isOwner: me().role === "admin" });
   },
-  async sendCode(phone) {
-    if (phone.replace(/\D/g, "").length < 10) throw new Error("Enter a 10-digit mobile number.");
+  async sendCode(to) {
+    if (isEmail(to)) { await wait(null); return; }
+    if (to.replace(/\D/g, "").length < 10) throw new Error("Enter a 10-digit mobile number.");
     await wait(null);
   },
   async verifyCode(_phone, code) {
@@ -500,9 +501,11 @@ export const demoApi: Api = {
     const viewer = me();
     if (viewer.role === "leader") throw new Error("Only staff and coordinators can invite people.");
     if (viewer.role === "coordinator" && inv.role !== "leader") throw new Error("Coordinators can invite leaders only.");
-    if (state.members.some((m) => m.phone === inv.phone)) throw new Error("Someone with that number is already on the team.");
+    if (inv.phone && state.members.some((m) => m.phone === inv.phone)) throw new Error("Someone with that number is already on the team.");
+    const email = inv.email?.trim().toLowerCase() ?? "";
+    if (email && state.members.some((m) => m.email?.toLowerCase() === email)) throw new Error("Someone with that email is already on the team.");
     const m: Member = {
-      id: id("m"), name: inv.name, phone: inv.phone, role: inv.role, title: inv.title, groupId: inv.groupId,
+      id: id("m"), name: inv.name, phone: inv.phone, email, role: inv.role, title: inv.title, groupId: inv.groupId,
       color: COLORS[state.members.length % COLORS.length], availability: "", servingSince: null, joined: false, canSeeContacts: false,
     };
     state.members.push(m);
