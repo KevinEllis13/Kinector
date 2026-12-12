@@ -25,7 +25,17 @@ createRoot(document.getElementById("root")!).render(
 
 // Offline support and "Add to Home Screen". Skipped where service workers aren't allowed.
 try {
-  if ("serviceWorker" in navigator && window.isSecureContext) registerSW({ immediate: true });
+  if ("serviceWorker" in navigator && window.isSecureContext) registerSW({
+    immediate: true,
+    // Phones keep apps open for days: look for a new version whenever the app comes back to the screen,
+    // and every 30 minutes. A new version reloads the app by itself (autoUpdate).
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+      setInterval(check, 30 * 60 * 1000);
+    },
+  });
 } catch {
   /* not available here */
 }
