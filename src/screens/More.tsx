@@ -83,7 +83,7 @@ function DemoTypePicker() {
 
 export function Profile() {
   const { member } = useMe();
-  const { setMe, me } = useAuth();
+  const { setMe, me, signOut } = useAuth();
   const groups = useGroups();
   const toast = useToast();
   const [f, setF] = useState({ name: member.name, title: member.title, availability: member.availability });
@@ -112,12 +112,14 @@ export function Profile() {
             {["", "Every Wednesday", "Every other week", "Taking a break"].map((a) => <option key={a} value={a}>{a || "Not set"}</option>)}
           </select></div>
         <div className="card"><dl className="kv"><dt>{member.phone ? "Phone" : "Email"}</dt><dd>{member.phone ? formatPhone(member.phone) : member.email}</dd></dl>
-          <p className="note" style={{ margin: "6px 0 0" }}>You sign in with this number. Ask staff to change it.</p></div>
+          {member.phone && member.email ? <dl className="kv"><dt>Email</dt><dd>{member.email}</dd></dl> : null}
+          <p className="note" style={{ margin: "6px 0 0" }}>You sign in with a code sent here. Ask staff to change it.</p></div>
         <ErrorNote error={save.error} />
         <button className="btn full" disabled={save.isPending || !f.name.trim()}>{save.isPending ? "Saving…" : "Save"}</button>
       </form>
       <h2>Notifications</h2>
       <NotificationSettings />
+      <button className="btn line full" style={{ marginTop: 16 }} onClick={signOut}>Sign out</button>
     </>
   );
 }
