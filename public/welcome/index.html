@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kinector · Kinecting your team to its mission and vision</title>
+  <meta name="description" content="Kinector keeps your leaders cared for and your team on mission. Problems by voice, weekly leader packs, attendance, team chat and texts to families, in one simple phone app for churches and teams." />
+  <meta property="og:title" content="Kinector" />
+  <meta property="og:description" content="Kinecting your team to its mission and vision. One simple phone app for churches and teams." />
+  <meta property="og:image" content="/icon-512.png" />
+  <meta name="theme-color" content="#2347c8" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <style>
+    @font-face { font-family: "Jakarta"; src: url("jakarta.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+    :root { --pri: #2347c8; --pri2: #1a37a3; --acc: #ff6a3d; --paper: #f4f1ec; --ink: #16181d; --mute: #5d6270; --line: #e4dfd6; --card: #fff; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: Jakarta, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); line-height: 1.55; }
+    a { color: inherit; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+    header { position: sticky; top: 0; z-index: 5; background: rgba(244, 241, 236, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    header .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; }
+    .brand img { width: 34px; height: 34px; border-radius: 9px; }
+    nav { margin-left: auto; display: flex; gap: 20px; align-items: center; font-weight: 600; font-size: 15px; }
+    nav a { text-decoration: none; color: var(--mute); }
+    nav a.btn { color: #fff; }
+    @media (max-width: 640px) { nav a:not(.btn) { display: none; } }
+    .btn { display: inline-block; background: var(--pri); color: #fff; font-weight: 700; text-decoration: none; border: 0; border-radius: 12px; padding: 12px 20px; font-size: 16px; cursor: pointer; font-family: inherit; }
+    .btn:hover { background: var(--pri2); }
+    .btn.alt { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
+    .btn.sm { padding: 8px 14px; font-size: 14px; }
+    .hero { padding: 64px 0 40px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
+    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-top: 36px; } }
+    .kicker { display: inline-block; background: #fff0ea; color: #c4421a; font-weight: 700; font-size: 14px; padding: 5px 12px; border-radius: 99px; }
+    h1 { font-size: clamp(36px, 5.4vw, 58px); line-height: 1.06; letter-spacing: -.02em; margin: 16px 0 14px; }
+    h1 em { font-style: normal; color: var(--pri); }
+    .lead { font-size: 19px; color: var(--mute); max-width: 34em; margin: 0 0 26px; }
+    .cta { display: flex; gap: 10px; flex-wrap: wrap; }
+    .small { font-size: 14px; color: var(--mute); margin-top: 12px; }
+    .phones { position: relative; height: 560px; }
+    .phone { position: absolute; width: 250px; border-radius: 34px; border: 9px solid #16181d; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(22, 24, 29, .45); background: #fff; }
+    .phone img { display: block; width: 100%; }
+    .phone.a { left: 0; top: 40px; transform: rotate(-4deg); }
+    .phone.b { right: 0; top: 0; transform: rotate(3deg); }
+    @media (max-width: 860px) { .phones { height: 480px; max-width: 460px; margin: 0 auto; width: 100%; } .phone { width: 210px; } }
+    section { padding: 56px 0; }
+    h2 { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -.01em; margin: 0 0 10px; line-height: 1.15; }
+    .sub { color: var(--mute); font-size: 18px; margin: 0 0 28px; max-width: 40em; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+    .card h3 { margin: 10px 0 6px; font-size: 18px; }
+    .card p { margin: 0; color: var(--mute); font-size: 15px; }
+    .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; }
+    .band { background: var(--pri); color: #fff; border-radius: 26px; padding: 40px; display: grid; grid-template-columns: 1fr 260px; gap: 30px; align-items: center; }
+    .band p { color: #d8e0ff; font-size: 18px; }
+    .band .phone { position: static; transform: none; width: 230px; margin: 0 auto; border-color: #0f1d5c; }
+    @media (max-width: 760px) { .band { grid-template-columns: 1fr; padding: 28px; } }
+    .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    .steps li { counter-increment: s; display: flex; gap: 12px; align-items: flex-start; font-size: 17px; }
+    .steps li::before { content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--acc); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 15px; }
+    .who { display: flex; flex-wrap: wrap; gap: 10px; }
+    .who span { background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 8px 16px; font-weight: 600; }
+    .toggle { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 4px; margin-bottom: 22px; }
+    .toggle button { border: 0; background: none; border-radius: 99px; padding: 8px 16px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--mute); }
+    .toggle button[aria-pressed=true] { background: var(--ink); color: #fff; }
+    .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 960px) { .plans { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }
+    .plan { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; }
+    .plan.pop { border: 2px solid var(--pri); position: relative; }
+    .plan.pop::before { content: "Most popular"; position: absolute; top: -12px; left: 18px; background: var(--pri); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+    .plan h3 { margin: 0; font-size: 20px; }
+    .price { font-size: 34px; font-weight: 800; margin: 8px 0 0; }
+    .price small { font-size: 15px; color: var(--mute); font-weight: 600; }
+    .plan .meta { color: var(--mute); font-size: 14px; margin: 2px 0 12px; }
+    .plan ul { padding-left: 18px; margin: 0 0 16px; font-size: 15px; flex: 1; }
+    .plan li { margin-bottom: 4px; }
+    .note { font-size: 14px; color: var(--mute); }
+    .founding { margin-top: 18px; background: #fff0ea; border: 1px solid #ffd2c2; border-radius: 16px; padding: 16px 20px; }
+    form { display: grid; gap: 12px; max-width: 560px; }
+    label { font-weight: 600; font-size: 14px; display: grid; gap: 6px; }
+    input, select, textarea { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--pri); outline-offset: 1px; }
+    .hp { position: absolute; left: -9999px; }
+    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--mute); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="/icon-192.png" alt="" />Kinector</a>
+      <nav>
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#early">Early access</a>
+        <a class="btn sm" href="/">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <div>
+        <span class="kicker">For churches, ministries and every kind of team</span>
+        <h1>Kinecting your team to its <em>mission and vision.</em></h1>
+        <p class="lead">Kinector is one simple phone app that keeps your leaders cared for and your whole team moving the same direction. Leaders talk instead of type, staff see what needs attention, and nobody falls through the cracks.</p>
+        <div class="cta">
+          <a class="btn" href="#early">Get early access</a>
+          <a class="btn alt" href="#features">See how it works</a>
+        </div>
+        <p class="small">Free for small teams. No app store needed: it installs from your phone's browser.</p>
+      </div>
+      <div class="phones" aria-hidden="true">
+        <div class="phone a"><img src="leader.jpg" alt="" /></div>
+        <div class="phone b"><img src="staff.jpg" alt="" /></div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>Everything your team needs, nothing it doesn't</h2>
+        <p class="sub">Built by a youth pastor who was tired of group chats that bury what matters. Turn off anything you don't use in Settings.</p>
+        <div class="grid">
+          <div class="card"><div class="ico" style="background:#fff0ea">🎙️</div><h3>Problems by voice</h3><p>Leaders just say what's going on. Kinector writes it up, and the right staff and coordinators see it right away.</p></div>
+          <div class="card"><div class="ico" style="background:#eaf0ff">💙</div><h3>Leader care</h3><p>See who you haven't connected with lately, log check-ins, and keep private notes only staff can read.</p></div>
+          <div class="card"><div class="ico" style="background:#fff6dc">📦</div><h3>Weekly leader packs</h3><p>Send the guide, training video and resources ahead of time. The video pops up until it's watched, and questions come straight to you.</p></div>
+          <div class="card"><div class="ico" style="background:#e6f6ee">✅</div><h3>Attendance</h3><p>Leaders check off their group in seconds. You see headcounts, trends and who's been missing.</p></div>
+          <div class="card"><div class="ico" style="background:#f1eaff">💬</div><h3>Team chat that replaces GroupMe</h3><p>Group chats, direct messages and announcements, with phone notifications so nothing gets missed.</p></div>
+          <div class="card"><div class="ico" style="background:#eaf6ff">📱</div><h3>Texts to families</h3><p>Text students and parents who don't use the app, with replies, quiet hours and opt-out handled for you.</p></div>
+          <div class="card"><div class="ico" style="background:#fff0ea">🎯</div><h3>Goals and focus</h3><p>Set yearly goals like baptisms or first-time guests, track progress, and pin this week's focus on everyone's home screen.</p></div>
+          <div class="card"><div class="ico" style="background:#fff6dc">🌟</div><h3>Wins</h3><p>Share what God (or your team) is doing. Encouragement spreads, and photos blur name tags automatically.</p></div>
+          <div class="card"><div class="ico" style="background:#e6f6ee">🗓️</div><h3>Calendar, tasks and an AI assistant</h3><p>A 12-month calendar with RSVPs, simple tasks, and an assistant that drafts texts and emails for staff.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="band">
+          <div>
+            <h2>Nobody has to type</h2>
+            <p>Volunteers are busy. In Kinector, leaders tap the mic and talk: a problem, a win, attendance, a check-in. It turns into a clean summary they approve before it's sent.</p>
+            <ol class="steps">
+              <li>Tap the mic and say what happened.</li>
+              <li>Kinector writes it up clearly.</li>
+              <li>The right people are notified on their phones.</li>
+            </ol>
+          </div>
+          <div class="phone"><img src="problems.jpg" alt="The Problems screen in Kinector" /></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Made for any team with a mission</h2>
+        <p class="sub">Pick your kind of team when you sign up, and the app's words follow along: students and parents, players and families, volunteers, employees.</p>
+        <div class="who"><span>⛪ Churches and ministries</span><span>🏫 Schools</span><span>🏀 Sports teams</span><span>🤝 Nonprofits</span><span>💼 Businesses</span><span>✨ Any team</span></div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="wrap">
+        <h2>Simple pricing</h2>
+        <p class="sub">Start free. Upgrade when your team grows. Pay yearly and get two months free.</p>
+        <div class="toggle" role="group" aria-label="Billing period">
+          <button type="button" aria-pressed="true" data-period="month">Monthly</button>
+          <button type="button" aria-pressed="false" data-period="year">Yearly · 2 months free</button>
+        </div>
+        <div class="plans">
+          <div class="plan"><h3>Free</h3><p class="price">$0</p><p class="meta">Up to 10 people</p>
+            <ul><li>Problems, leaders and check-ins</li><li>Wins and team chat</li><li>Calendar and tasks</li><li>Phone notifications</li></ul>
+            <a class="btn alt" href="#early">Start free</a></div>
+          <div class="plan"><h3>Starter</h3><p class="price" data-month="59">$59<small>/month</small></p><p class="meta">Up to 25 people</p>
+            <ul><li>Everything in Free</li><li>Weekly packs and training videos</li><li>Attendance and goals</li></ul>
+            <a class="btn alt" href="#early">Get early access</a></div>
+          <div class="plan"><h3>Team</h3><p class="price" data-month="119">$119<small>/month</small></p><p class="meta">Up to 75 people</p>
+            <ul><li>Everything in Starter</li><li>AI assistant and voice summaries</li><li>Photos with name tags blurred</li><li>Weekly focus and leader questions</li></ul>
+            <a class="btn alt" href="#early">Get early access</a></div>
+          <div class="plan pop"><h3>Growth</h3><p class="price" data-month="199">$199<small>/month</small></p><p class="meta">Up to 150 people</p>
+            <ul><li>Everything in Team</li><li>Texts to students and parents: 2,500 a month</li></ul>
+            <a class="btn" href="#early">Get early access</a></div>
+          <div class="plan"><h3>Church</h3><p class="price" data-month="349">$349<small>/month</small></p><p class="meta">Up to 400 people</p>
+            <ul><li>Everything in Growth</li><li>Texts: 6,000 a month</li><li>More than one ministry or department</li><li>Priority help</li></ul>
+            <a class="btn alt" href="#early">Get early access</a></div>
+          <div class="plan"><h3>Enterprise</h3><p class="price">Custom</p><p class="meta">Unlimited people</p>
+            <ul><li>Everything in Church</li><li>Multi-campus</li><li>Custom text amounts</li><li>Setup help and staff training</li></ul>
+            <a class="btn alt" href="#early">Talk to us</a></div>
+        </div>
+        <div class="founding"><b>Founding teams get 50% off for life.</b> The first teams to join keep half off for as long as they stay. Businesses can also pay $12 per person each month.</div>
+      </div>
+    </section>
+
+    <section id="early">
+      <div class="wrap">
+        <h2>Get early access</h2>
+        <p class="sub">Kinector is opening to its first teams now. Tell us about yours and we'll get you set up, with the founding-team discount.</p>
+        <form name="early-access" method="POST" action="/welcome/thanks.html" data-netlify="true" netlify-honeypot="company-website">
+          <input type="hidden" name="form-name" value="early-access" />
+          <p class="hp"><label>Leave this empty <input name="company-website" tabindex="-1" autocomplete="off" /></label></p>
+          <label>Your name <input name="name" required autocomplete="name" /></label>
+          <label>Church or team name <input name="team" required autocomplete="organization" /></label>
+          <label>Kind of team
+            <select name="type"><option>Church or ministry</option><option>School</option><option>Sports team</option><option>Nonprofit</option><option>Business</option><option>Other</option></select>
+          </label>
+          <label>About how many people? <select name="size"><option>Up to 10</option><option>11–40</option><option>41–100</option><option>More than 100</option></select></label>
+          <label>Email <input name="email" type="email" required autocomplete="email" /></label>
+          <label>Mobile number (optional) <input name="phone" type="tel" autocomplete="tel" /></label>
+          <label>Anything we should know? <textarea name="notes" rows="3"></textarea></label>
+          <button class="btn" type="submit">Request early access</button>
+          <p class="note">We'll only use this to get you started with Kinector. Already have an invite? <a href="/">Sign in</a>.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© <span id="yr">2026</span> Kinector · Made by Kevin Ellis</span>
+      <span><a href="/">Sign in</a> · <a href="#pricing">Pricing</a> · <a href="#early">Early access</a></span>
+    </div>
+  </footer>
+
+  <script>
+    // Early-access requests also go straight to Kevin's owner console (and buzz his phone).
+    // This is the public sign-in key, not a secret.
+    const SB = "https://hsvculbfrypzxjknwpaz.supabase.co";
+    const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdmN1bGJmcnlwenhqa253cGF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjY1MDEsImV4cCI6MjExMjU0MjUwMX0.Enw106wa10rXKkopiw_IpMiRyBb6HpnxxQqswL6ocsg";
+    const form = document.querySelector("form[name=early-access]");
+    let sending = false;
+    form.addEventListener("submit", async (e) => {
+      if (sending) return;
+      e.preventDefault();
+      sending = true;
+      form.querySelector("button[type=submit]").disabled = true;
+      const data = Object.fromEntries(new FormData(form));
+      try {
+        await Promise.race([
+          fetch(SB + "/functions/v1/push", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: JSON.stringify({ action: "request", ...data }) }),
+          new Promise((r) => setTimeout(r, 5000)),
+        ]);
+      } catch (_) { /* the Netlify copy below still saves it */ }
+      form.submit();
+    });
+    document.getElementById("yr").textContent = new Date().getFullYear();
+    const buttons = document.querySelectorAll(".toggle button");
+    buttons.forEach((b) => b.addEventListener("click", () => {
+      const yearly = b.dataset.period === "year";
+      buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      document.querySelectorAll(".price[data-month]").forEach((p) => {
+        const m = Number(p.dataset.month);
+        p.innerHTML = yearly ? `$${(m * 10).toLocaleString()}<small>/year</small>` : `$${m}<small>/month</small>`;
+      });
+    }));
+  </script>
+</body>
+</html>
