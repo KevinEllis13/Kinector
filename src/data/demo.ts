@@ -458,7 +458,7 @@ export const demoApi: Api = {
     await wait(null);
   },
   async verifyCode(_phone, code) {
-    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code.");
+    if (!/^\d{6,10}$/.test(code)) throw new Error("Enter the 6-digit code.");
     return wait({ kind: "pick-role" as const });
   },
   async demoSignInAs(role) {

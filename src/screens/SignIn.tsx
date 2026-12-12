@@ -78,14 +78,14 @@ export function SignIn() {
   } else if (step === "code") {
     body = (
       <form onSubmit={(e) => { e.preventDefault(); verify(); }}>
-        <p className="sub center">We {by === "email" ? "emailed" : "texted"} a 6-digit code to <b>{shown}</b>.{by === "email" ? " Check your spam folder if you don't see it." : ""}</p>
+        <p className="sub center">We {by === "email" ? "emailed" : "texted"} a code to <b>{shown}</b>.{by === "email" ? " Check your spam folder if you don't see it." : ""}</p>
         <div className="field">
           <label htmlFor="si-code">Code</label>
-          <input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456"
+          <input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} placeholder="123456"
             style={{ fontSize: 24, letterSpacing: ".3em", textAlign: "center" }}
             value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
         </div>
-        <button className="btn full" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Sign in"}</button>
+        <button className="btn full" disabled={busy || code.length < 6}>{busy ? "Checking…" : "Sign in"}</button>
         <div className="btns" style={{ justifyContent: "center", marginTop: 10 }}>
           <button type="button" className="btn line sm" disabled={busy} onClick={() => run(async () => { await api.sendCode(to); setNote("New code sent"); })}>Resend code</button>
           <button type="button" className="btn line sm" onClick={() => { setStep("phone"); setNote(""); }}>{by === "email" ? "Change email" : "Change number"}</button>
