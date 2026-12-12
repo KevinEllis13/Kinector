@@ -35,7 +35,7 @@ export function useMoreItems(): [string, IconName, string, string][] {
     member.role === "admin" && ["/groups", "people", "Groups", "Name your team's groups"],
     ["/profile", "user", "My profile", "Name, photo, notifications"],
     ["/help", "chat", "Help", "Ask the Kinector team"],
-    !!isOwner && ["/owner", "grid", "Owner console", "Approve teams, requests, help"],
+    !!isOwner && ["/owner", "grid", "Owner console", "Teams, requests, help"],
   ];
   return items.filter((i): i is [string, IconName, string, string] => !!i);
 }

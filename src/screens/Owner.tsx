@@ -29,7 +29,7 @@ export function Owner() {
   return (
     <>
       <h1>Owner console</h1>
-      <p className="sub">Only you see this. Approve new teams, follow up on early-access requests, and answer help questions.</p>
+      <p className="sub">Only you see this. See every team, set plans, follow up on early-access requests, and answer help questions. New teams start right away; turn one off here if needed.</p>
       <div className="seg" role="tablist">
         <NavLink to="/owner" end className="chip" role="tab">Teams{count(pending)}</NavLink>
         <NavLink to="/owner/requests" className="chip" role="tab">Requests{count(fresh)}</NavLink>

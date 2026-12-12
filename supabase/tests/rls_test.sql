@@ -37,6 +37,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211150000_push.sql
 \ir ../migrations/20261211160000_owner.sql
 \ir ../migrations/20261211170000_billing.sql
+\ir ../migrations/20261212000000_auto_approve.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -60,9 +61,9 @@ set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.create_church('Hope Valley Church', 'Student Ministries', 'Kev') is not null as church_created;
 do $$ begin
-  assert (select status from public.churches) = 'pending', 'new teams wait for approval';
+  assert (select status from public.churches) = 'approved', 'new teams start right away';
   begin
-    update public.churches set status = 'approved';
+    update public.churches set status = 'pending';
     raise exception 'admin approved own team';
   exception when raise_exception then
     if sqlerrm = 'admin approved own team' then raise; end if;
@@ -589,7 +590,7 @@ end $$;
 
 -- Owner console: Kinector's owner approves teams and answers help; nobody else can
 do $$ begin
-  assert (select status from public.churches) = 'pending', 'new team waits';
+  assert (select status from public.churches) = 'approved', 'new team starts right away';
   assert (select count(*) from public.access_requests) = 0, 'teams cannot see website requests';
   begin perform * from public.owner_teams(); raise exception 'non-owner listed teams';
   exception when raise_exception then if sqlerrm = 'non-owner listed teams' then raise; end if; end;
@@ -621,6 +622,8 @@ do $$ begin
   assert (select count(*) from public.access_requests) = 1, 'owner sees website requests';
   assert (select count(*) from public.help_requests) = 1, 'owner sees help questions';
 end $$;
+update public.churches set status = 'declined' where name = 'Lakeside Tigers';
+do $$ begin assert (select status from public.churches where name = 'Lakeside Tigers') = 'declined', 'owner can turn a team off'; end $$;
 update public.churches set status = 'approved', plan = 'starter' where name = 'Lakeside Tigers';
 insert into public.help_replies (request_id, from_owner, name, body) select id, true, 'Kevin', 'Go to Leaders and tap Invite.' from public.help_requests;
 do $$ begin
