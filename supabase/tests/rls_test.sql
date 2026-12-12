@@ -38,6 +38,7 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261211160000_owner.sql
 \ir ../migrations/20261211170000_billing.sql
 \ir ../migrations/20261212000000_auto_approve.sql
+\ir ../migrations/20261212010000_premium_tiers.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -518,7 +519,7 @@ update public.sms_messages set texts = 300, status = 'sent' where body = 'Allowa
 set role authenticated;
 do $$ declare u record; begin
   select * into u from public.text_usage((select id from public.churches where name = 'Hope Valley Church'));
-  assert u.allowance = 1500 and u.used = 300, format('growth usage %s of %s', u.used, u.allowance);
+  assert u.allowance = 2500 and u.used = 300, format('growth usage %s of %s', u.used, u.allowance);
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 do $$ begin assert (select count(*) from public.text_usage((select id from public.churches where name = 'Hope Valley Church' limit 1))) = 0, 'other teams cannot see usage'; end $$;

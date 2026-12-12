@@ -1,6 +1,7 @@
 // Plans (main admin): what each plan costs and includes, and which one this team is on.
 // Paying happens on Stripe's own secure pages; Stripe tells the server, which sets the plan.
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../data";
 import { ErrorNote } from "../components/bits";
 import { useToast } from "../components/Toast";
@@ -81,7 +82,7 @@ export function Plans() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
               <div className="ttl" style={{ fontSize: 18 }}>{p.name}</div>
               <div style={{ fontWeight: 800, fontSize: 20 }}>
-                {p.monthly === 0 ? "Free" : <>{money(amount)}<span className="note">/{byYear ? "year" : "month"}</span></>}
+                {p.custom ? "Custom" : p.monthly === 0 ? "Free" : <>{money(amount)}<span className="note">/{byYear ? "year" : "month"}</span></>}
               </div>
             </div>
             {founding && p.monthly > 0 && <div className="note" style={{ textDecoration: "line-through" }}>{money(byYear ? yearly(p) : p.monthly)}</div>}
@@ -96,7 +97,10 @@ export function Plans() {
                 {busy === p.key ? "Opening checkout…" : `Choose ${p.name}`}
               </button>
             )}
-            {!here && subscribed && (
+            {!here && p.custom && (
+              <Link className="btn ghost full" style={{ marginTop: 10, display: "block", textAlign: "center", textDecoration: "none" }} to="/help">Contact us</Link>
+            )}
+            {!here && subscribed && !p.custom && (
               <div className="note" style={{ marginTop: 8 }}>To switch, use Manage billing.</div>
             )}
           </div>
@@ -109,7 +113,7 @@ export function Plans() {
           <div className="meta">{money(PER_PERSON)} per person each month, with everything in Unlimited. Good for companies that add and remove people often.</div>
           {!subscribed && (
             <button className="btn ghost full" style={{ marginTop: 10 }} disabled={!!busy}
-              onClick={() => go("per", () => api.startCheckout({ plan: "unlimited", period, perPerson: true }))}>
+              onClick={() => go("per", () => api.startCheckout({ plan: "church", period, perPerson: true }))}>
               {busy === "per" ? "Opening checkout…" : "Pay per person"}
             </button>
           )}

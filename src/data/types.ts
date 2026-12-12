@@ -68,7 +68,7 @@ export interface HelpReply {
   createdAt: string;
 }
 
-export type Plan = "free" | "starter" | "growth" | "unlimited";
+export type Plan = "free" | "starter" | "team" | "growth" | "church" | "enterprise";
 
 export type Feature = "chats" | "texts" | "assistant" | "packs" | "focus" | "attendance" | "calendar" | "tasks" | "goals" | "wins" | "photos";
 

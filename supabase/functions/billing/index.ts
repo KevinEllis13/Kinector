@@ -19,9 +19,9 @@ const json = (body: unknown, status = 200) =>
 const admin = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 // Prices in dollars a month. Keep in step with PLANS in src/lib/plans.ts.
-const MONTHLY: Record<string, number> = { starter: 29, growth: 59, unlimited: 119 };
-const NAMES: Record<string, string> = { starter: "Starter", growth: "Growth", unlimited: "Unlimited" };
-const PER_PERSON = 6; // businesses can pay per person (gets Unlimited)
+const MONTHLY: Record<string, number> = { starter: 59, team: 119, growth: 199, church: 349 };
+const NAMES: Record<string, string> = { starter: "Starter", team: "Team", growth: "Growth", church: "Church" };
+const PER_PERSON = 12; // businesses can pay per person (gets Church)
 const FOUNDING_OFF = 0.5;
 const SITE = Deno.env.get("SITE_URL") ?? "https://kinector.netlify.app";
 
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       const plan = String(input.plan ?? "");
       const yearly = input.period === "year";
       const perPerson = input.perPerson === true && church.org_type === "business";
-      if (!perPerson && !MONTHLY[plan]) return json({ error: "Pick Starter, Growth or Unlimited." }, 400);
+      if (!perPerson && !MONTHLY[plan]) return json({ error: "Pick Starter, Team, Growth or Church. For Enterprise, contact us." }, 400);
 
       const monthly = perPerson ? PER_PERSON : MONTHLY[plan];
       const each = (yearly ? monthly * 10 : monthly) * (church.founding ? 1 - FOUNDING_OFF : 1);
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
         const { count } = await db.from("members").select("id", { count: "exact", head: true }).eq("church_id", church.id).eq("active", true);
         quantity = Math.max(1, count ?? 1);
       }
-      const finalPlan = perPerson ? "unlimited" : plan;
+      const finalPlan = perPerson ? "church" : plan;
 
       const s = stripe();
       let customer = church.stripe_customer as string | null;
@@ -148,7 +148,7 @@ async function apply(db: SupabaseClient, sub: Stripe.Subscription) {
     stripe_subscription: ended ? null : sub.id,
   };
   if (ended) update.plan = "free";
-  else if (paying && ["starter", "growth", "unlimited"].includes(sub.metadata?.plan ?? "")) update.plan = sub.metadata.plan;
+  else if (paying && ["starter", "team", "growth", "church", "enterprise"].includes(sub.metadata?.plan ?? "")) update.plan = sub.metadata.plan;
   const { error } = await db.from("churches").update(update).eq("id", churchId);
   if (error) throw error;
 }
