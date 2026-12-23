@@ -12,7 +12,7 @@ type Step = "phone" | "code" | "pick" | "not-invited" | "new-church";
 export function SignIn() {
   const { setMe } = useAuth();
   const [step, setStep] = useState<Step>("phone");
-  const [by, setBy] = useState<"phone" | "email">("phone");
+  const [by, setBy] = useState<"phone" | "email">("email") // text codes only reach test numbers until Twilio is live;
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const to = by === "email" ? email.trim() : phone;
@@ -55,8 +55,8 @@ export function SignIn() {
     body = (
       <form onSubmit={(e) => { e.preventDefault(); sendCode(); }}>
         <div className="seg" aria-label="Sign in with" style={{ justifyContent: "center", marginBottom: 12 }}>
-          <button type="button" aria-pressed={by === "phone"} onClick={() => { setBy("phone"); setErr(null); }}>Phone</button>
           <button type="button" aria-pressed={by === "email"} onClick={() => { setBy("email"); setErr(null); }}>Email</button>
+          <button type="button" aria-pressed={by === "phone"} onClick={() => { setBy("phone"); setErr(null); }}>Phone</button>
         </div>
         {by === "phone" ? (
           <div className="field">
