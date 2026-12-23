@@ -18,7 +18,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The quick checks run on Linux, so a mistake shows up without waiting for a Mac.
+  test:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:ios
+
   check:
+    needs: test
     if: github.event_name == 'push' && github.ref_type == 'branch'
     runs-on: macos-26-intel   # same Xcode as macos-26; the Apple-chip Macs had none free on 2026-12-23
     timeout-minutes: 45
@@ -27,7 +41,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm test
       - run: npm run build:ios
       - name: Build for a simulated iPhone
         run: |
