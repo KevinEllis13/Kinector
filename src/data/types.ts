@@ -380,6 +380,20 @@ export type SignInResult =
   | { kind: "not-invited" }
   | { kind: "pick-role" }; // demo mode only
 
+export type ReportKind = "chat" | "win" | "reply";
+export interface Report {
+  id: string;
+  churchId: string;
+  kind: ReportKind;
+  aboutName: string;
+  teamName: string;
+  excerpt: string;
+  reason: string;
+  status: "open" | "removed" | "kept";
+  createdAt: string;
+}
+export interface DoomedTeam { id: string; name: string; people: number; paid: boolean }
+
 export interface Api {
   mode: "demo" | "live";
 
@@ -403,6 +417,22 @@ export interface Api {
   // Check-ins
   listCheckins(memberId: string): Promise<Checkin[]>;
   addCheckin(input: { memberId: string; topic: string; summary: string; followUp: string }): Promise<void>;
+
+  /** Take someone off the team (staff), or make them an admin (admins). */
+  removeMember(memberId: string): Promise<void>;
+  makeAdmin(memberId: string): Promise<void>;
+
+  // Keeping it safe: report posts, block people, delete your account
+  report(input: { kind: ReportKind; item: string; reason: string }): Promise<void>;
+  listReports(): Promise<Report[]>; // staff: their team's; the owner: every team's
+  resolveReport(id: string, remove: boolean): Promise<void>;
+  listBlocks(): Promise<string[]>; // member ids you've blocked
+  setBlock(memberId: string, on: boolean): Promise<void>;
+  deleteMessage(id: string): Promise<void>;
+  deleteWin(id: string): Promise<void>;
+  /** Teams that would go away with your account, because you're their only admin. */
+  teamsOnlyIRun(): Promise<DoomedTeam[]>;
+  deleteAccount(teams: DoomedTeam[]): Promise<void>;
 
   // Problems
   listProblems(): Promise<Problem[]>;
@@ -445,6 +475,8 @@ export interface Api {
   /** The server's public push key, for subscribing this phone. */
   pushKey(): Promise<string>;
   savePush(sub: { endpoint: string; p256dh: string; auth: string }): Promise<void>;
+  /** The iPhone app: save this phone's Apple notification token. */
+  savePhone(token: string): Promise<void>;
   removePush(endpoint: string): Promise<void>;
   /** Sends "Notifications are on" to your own phones; returns how many got it. */
   testPush(): Promise<number>;

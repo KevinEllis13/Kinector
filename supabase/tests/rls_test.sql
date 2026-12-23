@@ -7,7 +7,7 @@ create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, phone text);
 alter table auth.users add column if not exists email text;
 create or replace function auth.uid() returns uuid language sql stable as
-  $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
@@ -41,6 +41,8 @@ alter table storage.objects enable row level security;
 \ir ../migrations/20261212000000_auto_approve.sql
 \ir ../migrations/20261212010000_premium_tiers.sql
 \ir ../migrations/20261212020000_email_sign_in.sql
+\ir ../migrations/20261223000000_app_store.sql
+\ir ../migrations/20261223000000_app_store.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant select, insert on storage.objects to authenticated;
@@ -56,7 +58,7 @@ insert into auth.users values
   ('00000000-0000-0000-0000-00000000000e', '15559999999'); -- other church admin
 
 create or replace function pg_temp.as_user(u text) returns void language sql as
-  $$ select set_config('test.uid', u, false) $$;
+  $$ select set_config('request.jwt.claim.sub', u, false) $$;
 
 set role authenticated;
 
@@ -331,7 +333,7 @@ do $$ begin assert (select count(*) from public.student_contacts) = 0, 'unapprov
 
 -- The webhook (no signed-in user) records a STOP; staff cannot turn it back on
 reset role;
-select set_config('test.uid', '', false);
+select set_config('request.jwt.claim.sub', '', false);
 update public.sms_consent set opted_in = false, source = 'reply' where phone = '15552000001';
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
@@ -663,5 +665,109 @@ end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 do $$ begin assert (select count(*) from public.claim_membership() m where m.name <> 'Pat') = 0, 'no invite, no access'; end $$;
 
+-- ---- App Store update: reports, blocks, language, deleting an account --------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus
+select public.ensure_chats((select id from public.churches)) is null as chats_ready;
+insert into public.chat_messages (id, chat_id, church_id, by_member_id, body)
+select '10000000-0000-0000-0000-000000000001', c.id, c.church_id, public.my_member_id(c.church_id), 'Something mean' from public.chats c where c.kind = 'all';
+do $$ begin
+  begin
+    insert into public.wins (church_id, by_member_id, body) select id, public.my_member_id(id), 'This is bullshit!' from public.churches;
+    raise exception 'offensive post went through';
+  exception when check_violation then null; end;
+  insert into public.wins (church_id, by_member_id, body) select id, public.my_member_id(id), 'Scunthorpe kids assessed great' from public.churches;
+end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); -- Hannah
+insert into public.content_reports (id, church_id, reporter_member_id, kind, item, reason, excerpt)
+select '20000000-0000-0000-0000-000000000001', id, public.my_member_id(id), 'chat', '10000000-0000-0000-0000-000000000001', 'Bullying', 'made up words' from public.churches;
+insert into public.member_blocks (church_id, member_id, blocked_member_id)
+select c.id, public.my_member_id(c.id), m.id from public.churches c join public.members m on m.church_id = c.id and m.name = 'Marcus';
+do $$ begin
+  assert (select count(*) from public.content_reports) = 0, 'leaders do not see reports';
+  begin
+    insert into public.content_reports (church_id, reporter_member_id, kind, item, reason)
+      select id, public.my_member_id(id), 'chat', gen_random_uuid(), 'x' from public.churches;
+    raise exception 'reported nothing';
+  exception when check_violation then null; end;
+  begin
+    perform public.resolve_report('20000000-0000-0000-0000-000000000001', true);
+    raise exception 'leader resolved a report';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c'); -- Marcus is blocked by Hannah
+do $$ declare d uuid; begin
+  assert (select count(*) from public.member_blocks) = 0, 'nobody can see who blocked them';
+  d := public.open_direct_chat((select id from public.members where name = 'Hannah'));
+  begin
+    insert into public.chat_messages (chat_id, church_id, by_member_id, body)
+      select d, id, public.my_member_id(id), 'hey' from public.churches;
+    raise exception 'blocked person sent a direct message';
+  exception when insufficient_privilege then null; end;
+end $$;
+select public.save_phone(repeat('ab', 32)) is null as phone_saved;
+
 reset role;
+do $$ begin
+  assert (select count(*) from public.report_push_targets('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000d')) >= 1, 'staff hear about a report';
+  assert (select count(*) from public.report_push_targets('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c')) = 0, 'only the reporter triggers it';
+end $$;
+set role authenticated;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e'); -- another team's admin
+do $$ begin assert (select count(*) from public.content_reports) = 0, 'other teams do not see reports'; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); -- Kev, admin
+do $$ begin
+  assert (select excerpt || '/' || about_name from public.content_reports) = 'Something mean/Marcus', 'the report quotes the real message';
+  perform public.resolve_report('20000000-0000-0000-0000-000000000001', true);
+  assert (select status from public.content_reports) = 'removed', 'report closed';
+  assert not exists (select 1 from public.chat_messages where id = '10000000-0000-0000-0000-000000000001'), 'message taken down';
+  begin
+    perform public.delete_my_account();
+    raise exception 'only admin left their team behind';
+  exception when raise_exception then
+    if sqlerrm not like 'You are the only admin%' then raise; end if;
+  end;
+end $$;
+
+-- Marcus deletes his account: gone from the team, his problems stay without his name
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select public.delete_my_account() is null as marcus_deleted;
+reset role;
+do $$ begin
+  assert not exists (select 1 from auth.users where phone = '15550000003'), 'login deleted';
+  assert not exists (select 1 from public.members where name = 'Marcus' or phone = '15550000003'), 'name and number gone';
+  assert exists (select 1 from public.members where name = 'Former member' and not active and user_id is null), 'nameless row kept';
+  assert not exists (select 1 from public.push_subscriptions where endpoint like 'apns:%'), 'his phone is forgotten';
+  assert exists (select 1 from public.problems p join public.members m on m.id = p.from_member_id where m.name = 'Former member'), 'problems stay with the team';
+  assert (select count(*) from public.churches) = 2, 'teams untouched';
+end $$;
+
+-- Pat is the only admin of Lakeside Tigers and deletes the team too
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+do $$ begin assert (select name from public.teams_only_i_run()) = 'Lakeside Tigers', 'told which team goes'; end $$;
+select public.delete_my_account(true) is null as pat_deleted;
+reset role;
+do $$ begin
+  assert (select count(*) from public.churches) = 1 and not exists (select 1 from public.churches where name = 'Lakeside Tigers'), 'team deleted';
+end $$;
+
+-- ---- The sample team for Apple's reviewer: sets up twice, and the reviewer gets in as its admin
+\ir ../review/review-team.sql
+\ir ../review/review-team.sql
+insert into auth.users values ('00000000-0000-0000-0000-0000000000aa', '15555550100');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000aa');
+do $$ begin
+  assert (select role::text from public.claim_membership()) = 'admin', 'reviewer is an admin';
+  assert (select count(*) from public.churches) = 1, 'reviewer sees only the sample team';
+  assert (select count(*) from public.teams_only_i_run()) = 0, 'reviewer can delete the account without losing the team';
+  perform public.delete_my_account();
+end $$;
+reset role;
+do $$ begin assert (select count(*) from public.members where name = 'Former member' and email is null) = 2, 'reviewer deleted'; end $$;
+
 select 'ALL PRIVACY TESTS PASSED' as result;

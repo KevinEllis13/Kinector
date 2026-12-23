@@ -1,3 +1,4 @@
+import { PostMenu } from "../components/PostMenu";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMe, useWords } from "../auth/AuthProvider";
@@ -129,6 +130,7 @@ export function ProblemView() {
           <div key={r.id} className={`msg ${r.byMemberId === member.id ? "me" : ""}`}>
             <Avatar m={by} />
             <div className="bub"><div className="who">{by?.name ?? "Someone"} · {relTime(r.createdAt)}</div>{r.body}</div>
+            <PostMenu kind="reply" id={r.id} byMemberId={r.byMemberId} />
           </div>
         );
       }) : <p className="sub">No responses yet.</p>}

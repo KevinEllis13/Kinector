@@ -18,6 +18,8 @@ import { Settings } from "./screens/Settings";
 import { Plans } from "./screens/Plans";
 import { ChatView, Chats } from "./screens/Chats";
 import { Families, TextReplies, Texts, TextThreadView } from "./screens/Texts";
+import { Reports } from "./screens/Reports";
+import { isNativeApp } from "./lib/native";
 import { Help, HelpThread } from "./screens/Help";
 import { Owner } from "./screens/Owner";
 import { Waiting } from "./screens/Waiting";
@@ -45,7 +47,9 @@ export function App() {
           <Route path="texts" element={<Texts />} />
           <Route path="assistant" element={<Assistant />} />
           <Route path="settings" element={<Settings />} />
-          <Route path="plans" element={<Plans />} />
+          {/* Paying happens on the website only; the iPhone app has no prices or checkout */}
+          {!isNativeApp && <Route path="plans" element={<Plans />} />}
+          <Route path="reports" element={<Reports />} />
           <Route path="texts/replies" element={<TextReplies />} />
           <Route path="texts/to/:phone" element={<TextThreadView />} />
           <Route path="texts/families" element={<Families />} />

@@ -9,6 +9,9 @@ import { formatPhone, isOversight, isStaff, ROLE_LABEL } from "../lib/format";
 import { Avatar, ErrorNote } from "../components/bits";
 import { Icon, type IconName } from "../components/Icon";
 import { Cap } from "../lib/words";
+import { AiSetting } from "../components/AiConsent";
+import { isNativeApp } from "../lib/native";
+import { BlockedPeople, DeleteAccount, PolicyLinks } from "./Account";
 import { useToast } from "../components/Toast";
 import { resetDemo, setDemoOrgType } from "../data/demo";
 import type { OrgType } from "../data";
@@ -31,9 +34,10 @@ export function useMoreItems(): [string, IconName, string, string][] {
     f.goals && ["/goals", "goal", "Goals", "Progress this year"],
     f.wins && ["/wins", "star", "Wins", "Encourage the team"],
     member.role === "admin" && ["/settings", "grid", "Settings", "Turn features on or off"],
-    member.role === "admin" && ["/plans", "star", "Plan", "Prices and your plan"],
+    isStaff(member.role) && ["/reports", "alert", "Reports", "Posts someone flagged"],
+    !isNativeApp && member.role === "admin" && ["/plans", "star", "Plan", "Prices and your plan"],
     member.role === "admin" && ["/groups", "people", "Groups", "Name your team's groups"],
-    ["/profile", "user", "My profile", "Name, photo, notifications"],
+    ["/profile", "user", "My profile", "Photo, notifications, account"],
     ["/help", "chat", "Help", "Ask the Kinector team"],
     !!isOwner && ["/owner", "grid", "Owner console", "Teams, requests, help"],
   ];
@@ -119,7 +123,13 @@ export function Profile() {
       </form>
       <h2>Notifications</h2>
       <NotificationSettings />
-      <button className="btn line full" style={{ marginTop: 16 }} onClick={signOut}>Sign out</button>
+      <h2>AI</h2>
+      <AiSetting />
+      <BlockedPeople />
+      <h2>Account</h2>
+      <button className="btn line full" onClick={signOut}>Sign out</button>
+      <DeleteAccount />
+      <PolicyLinks />
     </>
   );
 }

@@ -1,6 +1,7 @@
 // Supabase Edge Function: paying for Kinector with Stripe.
 //   action "checkout" – the main admin picks a plan: returns a Stripe Checkout page to pay on
 //   action "portal"   – the main admin manages billing (card, cancel, receipts) on Stripe's page
+//   action "cancel"   – the main admin is deleting the team: cancel its subscription right away
 //   Stripe webhook    – Stripe calls this when a payment goes through or a subscription changes;
 //                       the team's plan is set to match (canceled = back to Free).
 // Secrets to set in Supabase (Edge Functions > Secrets): STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
     if (!u?.user) return json({ error: "Please sign in again." }, 401);
 
     // Only a team's main admin pays for it.
-    const { data: me } = await db.from("members").select("id, name, church_id, role").eq("user_id", u.user.id).eq("active", true).eq("role", "admin").limit(1).maybeSingle();
+    const { data: me } = await db.from("members").select("id, name, church_id, role").eq("user_id", u.user.id).eq("active", true).eq("role", "admin").match(input.church ? { church_id: String(input.church) } : {}).limit(1).maybeSingle();
     if (!me) return json({ error: "Only the main admin can change the plan." }, 403);
     const { data: church, error } = await db.from("churches")
       .select("id, name, org_type, founding, status, stripe_customer, stripe_subscription").eq("id", me.church_id).single();
@@ -56,6 +57,14 @@ Deno.serve(async (req) => {
       if (!church.stripe_customer) return json({ error: "There's no billing to manage yet. Pick a plan first." }, 400);
       const s = await stripe().billingPortal.sessions.create({ customer: church.stripe_customer, return_url: back });
       return json({ url: s.url });
+    }
+
+    // The team is about to be deleted with its admin's account: stop charging now.
+    if (input.action === "cancel") {
+      if (church.stripe_subscription) await stripe().subscriptions.cancel(church.stripe_subscription);
+      const { error: e } = await db.from("churches").update({ stripe_subscription: null, billing_status: "canceled", plan: "free" }).eq("id", church.id);
+      if (e) throw e;
+      return json({ ok: true });
     }
 
     if (input.action === "checkout") {

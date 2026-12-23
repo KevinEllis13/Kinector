@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Support · Kinector</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/page.css" />
+</head>
+<body>
+  <main>
+    <a class="brand" href="/welcome/"><img src="/icon.svg" alt="" width="34" height="34" /> Kinector</a>
+    <h1>Support</h1>
+    <p class="sub">We usually answer within a day.</p>
+
+    <h2>Common questions</h2>
+    <details><summary>I can't sign in</summary><p>Use the same phone number or email your team invited. Check your spam folder for the code, and use the newest one. If it says you're not on a team yet, ask your team's staff to invite you.</p></details>
+    <details><summary>How do I report or block someone?</summary><p>Tap "⋯" next to their message or win, then Report or Block.</p></details>
+    <details><summary>How do I delete my account?</summary><p>In the app, open More, then My profile, then Delete my account.</p></details>
+    <details><summary>I'm not getting notifications</summary><p>Open My profile and turn on notifications. If they're blocked, allow them for Kinector in your phone's Settings.</p></details>
+
+    <h2>Contact us</h2>
+    <p>Already signed in? Open More, then Help, and your question comes straight to us. Otherwise, write to us here.</p>
+    <form id="contact">
+      <p class="hp"><label>Leave this empty <input name="company-website" tabindex="-1" autocomplete="off" /></label></p>
+      <label>Your name <input name="name" required maxlength="120" autocomplete="name" /></label>
+      <label>Church or team name <input name="team" required maxlength="160" autocomplete="organization" /></label>
+      <label>Email <input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
+      <label>How can we help? <textarea name="notes" rows="5" required maxlength="1900"></textarea></label>
+      <button type="submit">Send</button>
+      <p id="said" role="status"></p>
+    </form>
+    <footer><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></footer>
+  </main>
+  <script>
+    // Goes to Kevin's owner console, like the early-access form. This is the public sign-in key, not a secret.
+    const SB = "https://hsvculbfrypzxjknwpaz.supabase.co";
+    const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdmN1bGJmcnlwenhqa253cGF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjY1MDEsImV4cCI6MjExMjU0MjUwMX0.Enw106wa10rXKkopiw_IpMiRyBb6HpnxxQqswL6ocsg";
+    const form = document.getElementById("contact"), said = document.getElementById("said"), button = form.querySelector("button");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      button.disabled = true;
+      said.textContent = "Sending…";
+      const data = Object.fromEntries(new FormData(form));
+      data.type = "Support";
+      try {
+        const res = await fetch(SB + "/functions/v1/push", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: JSON.stringify({ action: "request", ...data }) });
+        if (!res.ok) throw new Error();
+        form.reset();
+        said.textContent = "Thanks! We got your message and will write back by email.";
+      } catch (_) {
+        said.textContent = "That didn't go through. Check your connection and try again.";
+      }
+      button.disabled = false;
+    });
+  </script>
+</body>
+</html>

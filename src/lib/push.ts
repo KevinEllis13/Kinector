@@ -1,5 +1,7 @@
 // Phone notifications (web push). On iPhone they only work after "Add to Home Screen".
 import { api } from "../data";
+import { isNativeApp } from "./native";
+import { nativePushState, nativeTurnOff, nativeTurnOn } from "./nativePush";
 
 export type PushState = "on" | "off" | "blocked" | "needs-install" | "unsupported";
 
@@ -8,6 +10,7 @@ const installed = () =>
   window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export async function pushState(): Promise<PushState> {
+  if (isNativeApp) return nativePushState();
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return isIos() && !installed() ? "needs-install" : "unsupported";
   }
@@ -26,6 +29,7 @@ function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
 
 /** Ask permission, subscribe this phone, and save it. Must be called from a tap. */
 export async function turnOn(): Promise<PushState> {
+  if (isNativeApp) return nativeTurnOn();
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return permission === "denied" ? "blocked" : "off";
   const reg = await navigator.serviceWorker.ready;
@@ -37,6 +41,7 @@ export async function turnOn(): Promise<PushState> {
 }
 
 export async function turnOff(): Promise<PushState> {
+  if (isNativeApp) return nativeTurnOff();
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {

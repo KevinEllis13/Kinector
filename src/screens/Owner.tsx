@@ -9,6 +9,7 @@ import { formatPhone, relTime } from "../lib/format";
 import { PLANS } from "../lib/plans";
 import { wordsFor } from "../lib/words";
 import { ErrorNote, Loading } from "../components/bits";
+import { ReportList, useReports } from "./Reports";
 import { HelpList, useHelpList } from "./Help";
 
 const ownerKeys = { teams: ["ownerTeams"] as const, requests: ["accessRequests"] as const };
@@ -19,6 +20,7 @@ export function Owner() {
   const teams = useQuery({ queryKey: ownerKeys.teams, queryFn: api.ownerTeams, enabled: !!isOwner });
   const requests = useQuery({ queryKey: ownerKeys.requests, queryFn: api.accessRequests, enabled: !!isOwner });
   const help = useHelpList();
+  const reports = useReports(!!isOwner);
   if (!isOwner) return <p className="empty">This page is only for the Kinector team.</p>;
 
   const pending = (teams.data ?? []).filter((t) => t.status === "pending").length;
@@ -34,10 +36,12 @@ export function Owner() {
         <NavLink to="/owner" end className="chip" role="tab">Teams{count(pending)}</NavLink>
         <NavLink to="/owner/requests" className="chip" role="tab">Requests{count(fresh)}</NavLink>
         <NavLink to="/owner/help" className="chip" role="tab">Help{count(open)}</NavLink>
+        <NavLink to="/owner/reports" className="chip" role="tab">Reports{count((reports.data ?? []).filter((r) => r.status === "open").length)}</NavLink>
       </div>
       {tab === "teams" && (teams.isLoading ? <Loading /> : <Teams list={teams.data ?? []} />)}
       {tab === "requests" && (requests.isLoading ? <Loading /> : <Requests list={requests.data ?? []} />)}
       {tab === "help" && (help.isLoading ? <Loading /> : <HelpList items={help.data ?? []} base="/owner/help" />)}
+      {tab === "reports" && (reports.isLoading ? <Loading /> : <ReportList list={reports.data ?? []} showTeam />)}
       <ErrorNote error={teams.error ?? requests.error ?? help.error} />
     </>
   );

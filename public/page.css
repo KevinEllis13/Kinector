@@ -1,0 +1,21 @@
+@font-face { font-family: "Jakarta"; src: url("/welcome/jakarta.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+:root { color-scheme: light dark; --bg: light-dark(#f4f1ec, #111318); --card: light-dark(#fff, #1b1e25); --ink: light-dark(#16181d, #eef0f4); --mute: light-dark(#5d6270, #a4aab5); --line: light-dark(#d9d3c8, #353a46); --pri: light-dark(#2347c8, #9db1ff); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 Jakarta, system-ui, -apple-system, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 24px 20px 60px; }
+a { color: var(--pri); }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 800; font-size: 20px; text-decoration: none; }
+.brand img { border-radius: 9px; }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin: 28px 0 4px; }
+h2 { font-size: 21px; margin: 32px 0 6px; }
+.sub { color: var(--mute); margin: 0 0 20px; }
+li { margin-bottom: 8px; }
+details { border-top: 1px solid var(--line); padding: 12px 0; }
+summary { cursor: pointer; font-weight: 700; }
+form { display: grid; gap: 14px; }
+label { display: grid; gap: 4px; font-weight: 600; font-size: 15px; }
+input, textarea { font: inherit; font-weight: 400; color: inherit; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; }
+button { font: inherit; font-weight: 700; color: #fff; background: #2347c8; border: 0; border-radius: 12px; padding: 13px 20px; cursor: pointer; }
+button:disabled { opacity: .55; }
+.hp { position: absolute; left: -9999px; }
+footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--mute); font-size: 15px; }

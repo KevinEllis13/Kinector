@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { wordsFor } from "../lib/words";
 import { FEATURES, isOn } from "../lib/features";
 import { useQueryClient } from "@tanstack/react-query";
+import { setAiChoice } from "../lib/aiConsent";
+import { turnOff } from "../lib/push";
 import { api, type Feature, type Me } from "../data";
 
 interface AuthState {
@@ -9,6 +11,8 @@ interface AuthState {
   loading: boolean;
   setMe: (me: Me | null) => void;
   signOut: () => Promise<void>;
+  /** Clear this phone after the account is already gone. */
+  signedOut: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -22,15 +26,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.currentUser().then(setMe).catch(() => setMe(null)).finally(() => setLoading(false));
   }, []);
 
-  const signOut = useCallback(async () => {
-    await api.signOut();
+  const signedOut = useCallback(async () => {
+    setAiChoice(null); // the next person on this phone answers for themselves
     qc.clear();
     // Start the next person on Home, not wherever this person left off.
     history.replaceState(null, "", location.pathname + location.search);
     setMe(null);
   }, [qc]);
 
-  return <Ctx.Provider value={{ me, loading, setMe, signOut }}>{children}</Ctx.Provider>;
+  const signOut = useCallback(async () => {
+    if (api.mode === "live") await turnOff().catch(() => {}); // no more of this person's notifications on this phone
+    await api.signOut();
+    await signedOut();
+  }, [signedOut]);
+
+  return <Ctx.Provider value={{ me, loading, setMe, signOut, signedOut }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

@@ -1,0 +1,96 @@
+# Builds the iPhone app on GitHub's Macs, so no Mac is needed.
+#   check   – on every change: builds it, opens it on a simulated iPhone, and saves a screenshot
+#   release – when you press "Run workflow" (or publish a GitHub release named ios-...): signs it and
+#             uploads it to App Store Connect, where it shows up in TestFlight
+# Release needs four repository secrets (Settings > Secrets and variables > Actions):
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (the whole text of the .p8 file, an Admin key)
+name: iPhone app
+on:
+  push:
+    branches: ["claude/**", main]
+    paths: ["src/**", "public/**", "ios/**", "package-lock.json", "capacitor.config.json", "vite.config.ts", ".env.ios", ".github/workflows/iphone.yml"]
+    tags: ["ios-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:ios
+      - name: Build for a simulated iPhone
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Open it and take a picture
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$phone" && xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$phone" com.kinector.app
+          sleep 25
+          xcrun simctl io "$phone" screenshot iphone.png
+          xcrun simctl spawn "$phone" launchctl list | grep com.kinector.app   # fails if the app crashed
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone-screenshot, path: iphone.png }
+
+  release:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Check the Apple keys are here
+        env: { ASC_KEY: "${{ secrets.ASC_KEY }}" }
+        run: |
+          for k in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY; do
+            [ -n "${!k}" ] || { echo "::error::Add the $k secret first (Settings > Secrets and variables > Actions)."; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/keys" && printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/key.p8"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:ios
+      - name: Build and sign
+        run: |
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Kinector.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/keys/key.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" -quiet
+      - name: Upload to App Store Connect
+        run: |
+          cat > export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Kinector.xcarchive -exportOptionsPlist export.plist -exportPath build/out \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/keys/key.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Throw the key away
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

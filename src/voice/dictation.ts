@@ -1,6 +1,10 @@
-// Speech-to-text using the browser's built-in speech recognition (Chrome, Edge, Safari).
+// Speech-to-text. In the iPhone app this is Apple's own speech recognition (nativeDictation.ts).
+// On the web it's the browser's built-in speech recognition (Chrome, Edge, Safari).
 // Where it is missing (for example some iPhone home-screen apps), people tap the mic on
 // their phone's keyboard instead, which works everywhere.
+
+import { isNativeApp } from "../lib/native";
+import { startNativeDictation } from "./nativeDictation";
 
 /* Minimal typings for the Web Speech API, which TypeScript's DOM library leaves out. */
 interface SpeechAlternative { transcript: string }
@@ -24,7 +28,7 @@ function ctor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export const dictationSupported = () => ctor() !== null;
+export const dictationSupported = () => isNativeApp || ctor() !== null;
 
 export interface DictationHandlers {
   onText: (finalText: string, interim: string) => void;
@@ -34,6 +38,7 @@ export interface DictationHandlers {
 
 /** Starts listening. Call the returned function to stop. Keeps listening through pauses. */
 export function startDictation(h: DictationHandlers): () => void {
+  if (isNativeApp) return startNativeDictation(h);
   const C = ctor();
   if (!C) {
     h.onError("failed");

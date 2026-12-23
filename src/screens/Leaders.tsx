@@ -130,6 +130,41 @@ function ContactAccess({ p }: { p: Member }) {
   );
 }
 
+/** Staff take someone off the team; the main admin can hand over or share the admin role. */
+function ManagePerson({ p }: { p: Member }) {
+  const { member } = useMe();
+  const nav = useNavigate();
+  const toast = useToast();
+  const [ask, setAsk] = useState<"remove" | "admin" | null>(null);
+  const remove = useAction(() => api.removeMember(p.id), [keys.members]);
+  const promote = useAction(() => api.makeAdmin(p.id), [keys.members]);
+  if (p.id === member.id || !isStaff(member.role) || (p.role === "admin" && member.role !== "admin")) return null;
+  const name = firstName(p.name);
+  return (
+    <>
+      <h2>Manage {name}</h2>
+      <div className="btns">
+        {member.role === "admin" && p.role !== "admin" && p.joined && <button className="btn line sm" onClick={() => setAsk("admin")}>Make an admin</button>}
+        <button className="btn line sm" style={{ color: "var(--red)" }} onClick={() => setAsk("remove")}>Remove from the team</button>
+      </div>
+      {ask === "remove" && (
+        <Sheet title={`Remove ${name}?`} onClose={() => setAsk(null)}>
+          <p>{name} loses access to everything right away. Invite them again if you change your mind.</p>
+          <ErrorNote error={remove.error} />
+          <button className="btn full danger" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => { toast(`${name} was removed`); nav("/leaders"); } })}>Remove {name}</button>
+        </Sheet>
+      )}
+      {ask === "admin" && (
+        <Sheet title={`Make ${name} an admin?`} onClose={() => setAsk(null)}>
+          <p>Admins can see and change everything, including settings and other people's roles.</p>
+          <ErrorNote error={promote.error} />
+          <button className="btn full" disabled={promote.isPending} onClick={() => promote.mutate(undefined, { onSuccess: () => { toast(`${name} is now an admin`); setAsk(null); } })}>Make {name} an admin</button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 export function LeaderProfile() {
   const { id = "" } = useParams();
   const members = useMembers();
@@ -178,6 +213,7 @@ export function LeaderProfile() {
           {n.byName && <div className="meta">by {n.byName}</div>}
         </div>
       )) : <p className="sub">No check-ins yet.</p>}
+      <ManagePerson p={p} />
       {logging && <CheckinSheet about={p} onClose={() => setLogging(false)} />}
     </>
   );

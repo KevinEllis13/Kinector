@@ -1,0 +1,10 @@
+{
+  "appId": "com.kinector.app",
+  "appName": "Kinector",
+  "webDir": "dist",
+  "ios": { "contentInset": "never", "backgroundColor": "#2347c8" },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#2347c8" }
+  }
+}

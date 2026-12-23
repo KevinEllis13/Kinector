@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { api, type Win } from "../data";
-import { keys, useAction, useMemberLookup, useWins } from "../data/hooks";
+import { keys, useAction, useMemberLookup, useNotBlocked, useWins } from "../data/hooks";
 import { relTime } from "../lib/format";
 import { Avatar, Loading } from "../components/bits";
 import { PhotoStrip } from "../photos/Photos";
+import { PostMenu } from "../components/PostMenu";
 import { Icon } from "../components/Icon";
 import { ShareWinSheet } from "../voice/flows";
 
@@ -16,6 +17,7 @@ export function WinCard({ w }: { w: Win }) {
       <div className="row">
         <Avatar m={by} />
         <div className="grow"><div className="ttl">{by?.name ?? "Someone"}</div><div className="meta">{by?.title ? `${by.title} · ` : ""}{relTime(w.createdAt)}</div></div>
+        <PostMenu kind="win" id={w.id} byMemberId={w.byMemberId} />
       </div>
       <p style={{ margin: "10px 0" }}>{w.body}</p>
       <PhotoStrip paths={w.photos} />
@@ -28,6 +30,7 @@ export function WinCard({ w }: { w: Win }) {
 
 export function Wins() {
   const wins = useWins();
+  const shown = (wins.data ?? []).filter(useNotBlocked());
   const [sharing, setSharing] = useState(false);
   return (
     <>
@@ -36,7 +39,7 @@ export function Wins() {
       <button className="btn full" style={{ marginBottom: 12 }} onClick={() => setSharing(true)}>
         <Icon name="mic" size={18} style={{ verticalAlign: -3 }} /> Share a win
       </button>
-      {wins.isLoading ? <Loading /> : wins.data?.length ? wins.data.map((w) => <WinCard key={w.id} w={w} />) : <p className="empty">No wins yet. Be the first!</p>}
+      {wins.isLoading ? <Loading /> : shown.length ? shown.map((w) => <WinCard key={w.id} w={w} />) : <p className="empty">No wins yet. Be the first!</p>}
       {sharing && <ShareWinSheet onClose={() => setSharing(false)} />}
     </>
   );
