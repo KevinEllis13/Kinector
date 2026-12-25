@@ -10,6 +10,7 @@ export const keys = {
   problems: ["problems"] as const,
   problem: (id: string) => ["problem", id] as const,
   wins: ["wins"] as const,
+  blocks: ["blocks"] as const,
 };
 
 export const useGroups = () => useQuery({ queryKey: keys.groups, queryFn: api.listGroups });
@@ -19,6 +20,13 @@ export const useCheckins = (id: string) => useQuery({ queryKey: keys.checkins(id
 export const useProblems = () => useQuery({ queryKey: keys.problems, queryFn: api.listProblems });
 export const useProblem = (id: string) => useQuery({ queryKey: keys.problem(id), queryFn: () => api.getProblem(id) });
 export const useWins = () => useQuery({ queryKey: keys.wins, queryFn: api.listWins });
+
+export const useBlocks = () => useQuery({ queryKey: keys.blocks, queryFn: api.listBlocks });
+/** Hides posts by people you've blocked. */
+export function useNotBlocked() {
+  const { data } = useBlocks();
+  return (p: { byMemberId: string | null }) => !p.byMemberId || !data?.includes(p.byMemberId);
+}
 
 /** A change that refreshes the given lists when it succeeds. */
 export function useAction<A, R = unknown>(fn: (a: A) => Promise<R>, refresh: readonly (readonly unknown[])[]) {

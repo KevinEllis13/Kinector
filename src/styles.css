@@ -185,3 +185,7 @@ a.tile{display:block}
 }
 .seg a.chip{text-decoration:none;color:inherit;white-space:nowrap;flex:none;padding:8px 14px}
 .seg a.chip[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dots{border:0;background:none;color:var(--mute);min-width:44px;min-height:44px;display:grid;place-items:center;flex:none;align-self:center}
+.btn.danger{background:var(--red);color:light-dark(#fff,#17191e)}
+/* In the iPhone app: no long-press callouts or text selection on buttons, and room for the keyboard */
+.native button,.native .nav,.native .top{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

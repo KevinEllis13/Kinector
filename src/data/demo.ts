@@ -4,7 +4,7 @@ import { TEXTS } from "../lib/plans";
 import type {
   Api, AttendanceNight, CalEvent, Church, OrgType, Chat, Feature, FocusItem, Goal, GoalUpdate, PackQuestion, Task, ChatKind, ChatMessage, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, ProblemReply, Role, SentText,
   SmsList, Student, TextLine, TextThread, TextUsage, Win,
-  AccessRequest, HelpReply, HelpRequest, OwnerTeam,
+  AccessRequest, HelpReply, HelpRequest, OwnerTeam, Report,
 } from "./types";
 import { addDays, COLORS, isEmail, localDate, mondayOf, nextWeekday } from "../lib/format";
 import { divisionOf, groupTextBody, nextSendTime, segments } from "../lib/texting";
@@ -41,6 +41,8 @@ interface DemoState {
   helpReplies: Record<string, HelpReply[]>;
   teams: OwnerTeam[];
   requests: AccessRequest[];
+  reports?: (Report & { item: string })[];
+  blocks?: Record<string, string[]>; // member id -> who they blocked
 }
 
 const KEY = "kinector-demo-v10";
@@ -568,6 +570,71 @@ export const demoApi: Api = {
     if (p.status === "New" && isOversight(viewer.role)) p.status = "In progress";
     save();
   },
+
+  async removeMember(memberId) {
+    staffOnly();
+    state.members = state.members.filter((m) => m.id !== memberId);
+    save();
+  },
+  async makeAdmin(memberId) {
+    adminOnly();
+    const m = state.members.find((x) => x.id === memberId);
+    if (m) m.role = "admin";
+    save();
+  },
+  async report({ kind, item, reason }) {
+    const post = kind === "chat" ? state.chatMessages.find((m) => m.id === item) : kind === "win" ? state.wins.find((w) => w.id === item)
+      : state.problems.flatMap((p) => p.replies).find((r) => r.id === item);
+    if (!post) throw new Error("That post isn't here anymore.");
+    (state.reports ??= []).unshift({
+      id: id("rep"), churchId: church().id, item, kind, reason, excerpt: post.body, status: "open", teamName: church().name,
+      aboutName: state.members.find((m) => m.id === post.byMemberId)?.name ?? "", createdAt: new Date().toISOString(),
+    });
+    save();
+    await wait(null);
+  },
+  async listReports() {
+    staffOnly();
+    return wait((state.reports ?? []).map(({ item: _i, ...r }) => r));
+  },
+  async resolveReport(rid, remove) {
+    staffOnly();
+    const r = state.reports?.find((x) => x.id === rid);
+    if (!r) return;
+    if (remove) {
+      state.chatMessages = state.chatMessages.filter((m) => m.id !== r.item);
+      state.wins = state.wins.filter((w) => w.id !== r.item);
+      for (const p of state.problems) p.replies = p.replies.filter((x) => x.id !== r.item);
+    }
+    r.status = remove ? "removed" : "kept";
+    save();
+  },
+  async listBlocks() {
+    return wait(state.blocks?.[me().id] ?? []);
+  },
+  async setBlock(memberId, on) {
+    const mine = ((state.blocks ??= {})[me().id] ??= []).filter((x) => x !== memberId);
+    state.blocks[me().id] = on ? [...mine, memberId] : mine;
+    save();
+  },
+  async deleteMessage(mid) {
+    state.chatMessages = state.chatMessages.filter((m) => m.id !== mid);
+    save();
+  },
+  async deleteWin(wid) {
+    state.wins = state.wins.filter((w) => w.id !== wid);
+    save();
+  },
+  async teamsOnlyIRun() {
+    const m = me();
+    const alone = m.role === "admin" && !state.members.some((x) => x.role === "admin" && x.id !== m.id);
+    return wait(alone ? [{ id: church().id, name: church().name, people: state.members.length, paid: false }] : []);
+  },
+  async deleteAccount() {
+    state = seed(); // the demo just starts over
+    save();
+  },
+  async savePhone() {},
 
   async listWins() {
     const mid = state.meId;

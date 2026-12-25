@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { formatPhone, isEmail } from "../lib/format";
 import type { OrgType } from "../data";
 import { APP_NAME, ORG_TYPES, TAGLINE, WORDS, wordsFor } from "../lib/words";
+import { isNativeApp, sitePage } from "../lib/native";
 import { ErrorNote } from "../components/bits";
 
 type Step = "phone" | "code" | "pick" | "not-invited" | "new-church";
@@ -11,7 +12,7 @@ type Step = "phone" | "code" | "pick" | "not-invited" | "new-church";
 export function SignIn() {
   const { setMe } = useAuth();
   const [step, setStep] = useState<Step>("phone");
-  const [by, setBy] = useState<"phone" | "email">("phone");
+  const [by, setBy] = useState<"phone" | "email">("email") // text codes only reach test numbers until Twilio is live;
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const to = by === "email" ? email.trim() : phone;
@@ -54,8 +55,8 @@ export function SignIn() {
     body = (
       <form onSubmit={(e) => { e.preventDefault(); sendCode(); }}>
         <div className="seg" aria-label="Sign in with" style={{ justifyContent: "center", marginBottom: 12 }}>
-          <button type="button" aria-pressed={by === "phone"} onClick={() => { setBy("phone"); setErr(null); }}>Phone</button>
           <button type="button" aria-pressed={by === "email"} onClick={() => { setBy("email"); setErr(null); }}>Email</button>
+          <button type="button" aria-pressed={by === "phone"} onClick={() => { setBy("phone"); setErr(null); }}>Phone</button>
         </div>
         {by === "phone" ? (
           <div className="field">
@@ -71,8 +72,9 @@ export function SignIn() {
           </div>
         )}
         <button className="btn full" disabled={busy}>{busy ? "Sending…" : by === "email" ? "Email me a code" : "Text me a code"}</button>
-        <p className="note center">Only people your team invites can sign in.{by === "phone" ? " Message and data rates may apply." : ""}</p>
-        <p className="note center"><a href="/welcome/">New to Kinector? See what it does and get early access</a></p>
+        <p className="note center">Sign in with the {by === "phone" ? "number" : "email"} your team invited, or start a new team.{by === "phone" ? " Message and data rates may apply." : ""}</p>
+        {!isNativeApp && <p className="note center"><a href="/welcome/">New to Kinector? See what it does and get early access</a></p>}
+        <p className="note center">By continuing you agree to the <a href={sitePage("terms")} target="_blank" rel="noreferrer">Terms</a> and <a href={sitePage("privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>. Bullying and offensive posts aren't allowed.</p>
       </form>
     );
   } else if (step === "code") {
@@ -123,6 +125,8 @@ export function SignIn() {
           <button className="btn line sm" onClick={() => { api.signOut(); setStep("phone"); }}>Use another {by === "email" ? "email" : "number"}</button>
           <button className="btn ghost sm" onClick={() => setStep("new-church")}>Start a new team</button>
         </div>
+        <button className="link" style={{ marginTop: 10 }} disabled={busy}
+          onClick={() => run(async () => { await api.deleteAccount([]); setStep("phone"); setNote(""); })}>Delete this sign-in instead</button>
       </div>
     );
   } else {

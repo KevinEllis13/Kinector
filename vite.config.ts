@@ -4,11 +4,12 @@ import { VitePWA } from "vite-plugin-pwa";
 
 // Kinector is an installable web app (PWA): leaders open the link once,
 // tap "Add to Home Screen", and it behaves like a phone app.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: "./",
   plugins: [
     react(),
     VitePWA({
+      disable: mode === "ios", // the iPhone app carries its files with it
       registerType: "autoUpdate",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
@@ -28,7 +29,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        navigateFallbackDenylist: [/^\/functions\//, /^\/welcome/],
+        navigateFallbackDenylist: [/^\/functions\//, /^\/(welcome|privacy|terms|support)/],
         // The name-tag finder is large; it downloads the first time someone adds a photo.
         globIgnores: ["ocr/**"],
         // Shows phone notifications and opens the right screen when one is tapped.
@@ -36,4 +37,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

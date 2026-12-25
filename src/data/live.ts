@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Api, AttendanceNight, Chat, Checkin, Consent, Contact, Group, Me, Member, Pack, PackInput, Problem, ProblemDetail, SentText, SmsListInfo, Student,
   TextLine, TextThread, Win,
-  AccessRequest, HelpReply, HelpRequest, OwnerTeam,
+  AccessRequest, DoomedTeam, HelpReply, HelpRequest, OwnerTeam, Report,
 } from "./types";
 import { listsFor } from "../lib/words";
 import { isEmail, isStaff as isStaffRole, normalizePhone } from "../lib/format";
@@ -101,7 +101,7 @@ export function liveApi(sb: SupabaseClient): Api {
   }
 
   /** Tell the people who should know, on their phones. Never holds up or breaks the action itself. */
-  function notify(kind: "problem" | "reply" | "chat" | "task" | "pack" | "help" | "help_reply", item: string) {
+  function notify(kind: "report" | "problem" | "reply" | "chat" | "task" | "pack" | "help" | "help_reply", item: string) {
     void sb.functions.invoke("push", { body: { action: "notify", kind, item } }).catch(() => {});
   }
 
@@ -163,6 +163,12 @@ export function liveApi(sb: SupabaseClient): Api {
     },
     async inviteMember(inv) {
       const { church, member } = ctx();
+      // Someone who was on the team before: bring them back instead of adding them twice.
+      const back = [normalizePhone(inv.phone) && `phone.eq.${normalizePhone(inv.phone)}`, isEmail(inv.email ?? "") && `email.eq."${inv.email!.trim().toLowerCase()}"`].filter(Boolean).join(",");
+      const old = back ? (check(await sb.from("members").select("id").eq("church_id", church.id).eq("active", false).or(back).limit(1)) as Row[])[0] : undefined;
+      if (old && isStaffRole(member.role)) {
+        return toMember(check(await sb.from("members").update({ active: true, name: inv.name, role: inv.role, group_id: inv.groupId, title: inv.title }).eq("id", old.id).select().single()) as Row);
+      }
       const row = check(
         await sb.from("members").insert({
           church_id: church.id, name: inv.name, phone: normalizePhone(inv.phone) || null,
@@ -178,6 +184,73 @@ export function liveApi(sb: SupabaseClient): Api {
       const m = toMember(row);
       me = { ...ctx(), member: m };
       return m;
+    },
+
+    async removeMember(memberId) {
+      check(await sb.from("members").update({ active: false }).eq("id", memberId).select("id").single());
+    },
+    async makeAdmin(memberId) {
+      check(await sb.from("members").update({ role: "admin" }).eq("id", memberId).select("id").single());
+    },
+    async report({ kind, item, reason }) {
+      const { church, member } = ctx();
+      const id = crypto.randomUUID();
+      check(await sb.from("content_reports").insert({ id, church_id: church.id, reporter_member_id: member.id, kind, item, reason }));
+      notify("report", id);
+    },
+    async listReports() {
+      const rows = check(await sb.from("content_reports").select("*").order("created_at", { ascending: false }).limit(200)) as Row[];
+      return rows.map((r): Report => ({
+        id: r.id, churchId: r.church_id, kind: r.kind, aboutName: r.about_name, teamName: r.team_name, excerpt: r.excerpt,
+        reason: r.reason, status: r.status, createdAt: r.created_at,
+      }));
+    },
+    async resolveReport(id, remove) {
+      check(await sb.rpc("resolve_report", { report: id, remove }));
+    },
+    async listBlocks() {
+      const res = await sb.from("member_blocks").select("blocked_member_id").eq("church_id", ctx().church.id);
+      return res.error ? [] : (res.data as Row[]).map((r) => r.blocked_member_id); // empty until update-7.sql is run
+    },
+    async setBlock(memberId, on) {
+      const { church, member } = ctx();
+      if (on) check(await sb.from("member_blocks").upsert({ church_id: church.id, member_id: member.id, blocked_member_id: memberId }));
+      else check(await sb.from("member_blocks").delete().eq("member_id", member.id).eq("blocked_member_id", memberId));
+    },
+    async deleteMessage(id) {
+      check(await sb.from("chat_messages").delete().eq("id", id));
+    },
+    async deleteWin(id) {
+      const w = check(await sb.from("wins").select("photos").eq("id", id).maybeSingle()) as Row | null;
+      if (w?.photos?.length) await sb.storage.from("photos").remove(w.photos);
+      check(await sb.from("wins").delete().eq("id", id));
+    },
+    async teamsOnlyIRun() {
+      return check(await sb.rpc("teams_only_i_run")) as DoomedTeam[];
+    },
+    async deleteAccount(teams) {
+      const mine = me?.member.id; // none if they signed in but aren't on a team
+      for (const t of teams.filter((x) => x.paid)) {
+        const { error } = await sb.functions.invoke("billing", { body: { action: "cancel", church: t.id } });
+        if (error) throw await fnError(error);
+      }
+      // Photos first, while this person can still reach them: the whole team's if it's going, or just their own.
+      const paths: (string | null)[] = [];
+      for (const t of teams) {
+        for (const table of ["wins", "problems"] as const) {
+          paths.push(...(check(await sb.from(table).select("photos").eq("church_id", t.id)) as Row[]).flatMap((r) => r.photos ?? []));
+        }
+        paths.push(...(check(await sb.from("members").select("photo").eq("church_id", t.id)) as Row[]).map((r) => r.photo));
+      }
+      if (mine) {
+        paths.push(...(check(await sb.from("wins").select("photos").eq("by_member_id", mine)) as Row[]).flatMap((r) => r.photos ?? []));
+        paths.push(((check(await sb.from("members").select("photo").eq("id", mine).single())) as Row).photo);
+      }
+      const files = [...new Set(paths.filter((p): p is string => !!p))];
+      for (let i = 0; i < files.length; i += 500) check(await sb.storage.from("photos").remove(files.slice(i, i + 500)));
+      check(await sb.rpc("delete_my_account", { delete_my_teams: teams.length > 0 }));
+      me = null;
+      await sb.auth.signOut({ scope: "local" });
     },
 
     async listCheckins(memberId) {
@@ -343,6 +416,9 @@ export function liveApi(sb: SupabaseClient): Api {
     async savePush(sub) {
       const { church, member } = ctx();
       check(await sb.from("push_subscriptions").upsert({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, member_id: member.id, church_id: church.id }));
+    },
+    async savePhone(token) {
+      check(await sb.rpc("save_phone", { token }));
     },
     async removePush(endpoint) {
       check(await sb.from("push_subscriptions").delete().eq("endpoint", endpoint));

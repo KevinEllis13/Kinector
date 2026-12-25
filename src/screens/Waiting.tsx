@@ -1,5 +1,6 @@
 // A new team waits here until Kinector approves it. They can still ask a question.
 import { useAuth, useMe } from "../auth/AuthProvider";
+import { DeleteAccount } from "./Account";
 import { AskHelp } from "./Help";
 
 export function Waiting() {
@@ -18,6 +19,7 @@ export function Waiting() {
       <h2>Questions while you wait?</h2>
       <AskHelp />
       <button className="btn line full" onClick={signOut}>Sign out</button>
+      <DeleteAccount />
     </main>
   );
 }

@@ -1,5 +1,6 @@
 // Group texts: staff text students and parents (who never need the app),
 // read their replies, and text them back. Only staff can open these screens.
+import { isNativeApp } from "../lib/native";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -86,9 +87,9 @@ function TextsInner() {
           <div className="meta">Your {w.org} needs a texting number from Twilio. The setup steps are in the app's instructions (README). You can still add families now.</div></div>
       )}
       {noTexts && (
-        <div className="card urgent"><div className="ttl">Group texts come with the Growth plan</div>
+        <div className="card urgent"><div className="ttl">{isNativeApp ? "Group texts aren't on for your team" : "Group texts come with the Growth plan"}</div>
           <div className="meta">Texts reach {w.people} and {w.families} who don't have the app. You can still message everyone who has the app in Chats.</div>
-          {me.member.role === "admin" && <Link to="/plans" className="btn ghost sm" style={{ marginTop: 8, display: "inline-block" }}>See plans</Link>}</div>
+          {!isNativeApp && me.member.role === "admin" && <Link to="/plans" className="btn ghost sm" style={{ marginTop: 8, display: "inline-block" }}>See plans</Link>}</div>
       )}
       {usage.data && !noTexts && (
         <p className="note" style={{ marginTop: -4 }}>{usage.data.used.toLocaleString()} of {usage.data.allowance.toLocaleString()} texts used this month · resets on the 1st</p>

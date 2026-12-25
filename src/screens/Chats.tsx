@@ -4,10 +4,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../auth/AuthProvider";
 import { api, type Chat } from "../data";
-import { chatKeys, useAction, useChatMessages, useChats, useMemberLookup, useMembers } from "../data/hooks";
+import { chatKeys, useAction, useChatMessages, useChats, useMemberLookup, useMembers, useNotBlocked } from "../data/hooks";
 import { firstName, relTime } from "../lib/format";
 import { Avatar, BackButton, ErrorNote, Loading, MicButton } from "../components/bits";
 import { Icon } from "../components/Icon";
+import { PostMenu } from "../components/PostMenu";
 import { Sheet } from "../components/Sheet";
 import { SayItSheet } from "../voice/flows";
 
@@ -36,7 +37,8 @@ export function Chats() {
   const chats = useChats();
   const who = useMemberLookup();
   const [picking, setPicking] = useState(false);
-  const list = [...(chats.data ?? [])].sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (b.lastAt ?? "").localeCompare(a.lastAt ?? "") || a.name.localeCompare(b.name));
+  const notBlocked = useNotBlocked();
+  const list = [...(chats.data ?? [])].map((c) => (notBlocked({ byMemberId: c.lastByMemberId }) ? c : { ...c, lastBody: "", lastByMemberId: null })).filter((c) => c.kind !== "direct" || notBlocked({ byMemberId: c.otherMemberId })).sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (b.lastAt ?? "").localeCompare(a.lastAt ?? "") || a.name.localeCompare(b.name));
   const team = list.filter((c) => c.kind !== "direct");
   const direct = list.filter((c) => c.kind === "direct");
 
@@ -102,7 +104,8 @@ export function ChatView() {
   const chat = chats.data?.find((c) => c.id === id);
   const send = useAction((body: string) => api.sendChat(id, body), [chatKeys.messages(id), chatKeys.list]);
   const read = useAction(() => api.markChatRead(id), [chatKeys.list]);
-  const count = msgs.data?.length ?? 0;
+  const shown = (msgs.data ?? []).filter(useNotBlocked());
+  const count = shown.length;
 
   useEffect(() => {
     if (count) {
@@ -120,13 +123,14 @@ export function ChatView() {
       <BackButton to="/chats" />
       <h1>{chat.name}</h1>
       <p className="sub">{ABOUT[chat.kind]}</p>
-      {msgs.isLoading ? <Loading /> : count ? msgs.data!.map((m) => {
+      {msgs.isLoading ? <Loading /> : count ? shown.map((m) => {
         const by = who(m.byMemberId);
         const mine = m.byMemberId === member.id;
         return (
           <div key={m.id} className={`msg ${mine ? "me" : ""}`}>
             {!mine && <Avatar m={by} />}
             <div className="bub"><div className="who">{mine ? "You" : by?.name ?? "Someone"} · {relTime(m.createdAt)}</div>{m.body}</div>
+            <PostMenu kind="chat" id={m.id} byMemberId={m.byMemberId} />
           </div>
         );
       }) : <p className="sub">No messages yet. Say hi!</p>}
